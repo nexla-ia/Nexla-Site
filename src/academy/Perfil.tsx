@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronRight, Eye, EyeOff, Lock, LogOut, Mail, MessageCircle, Monitor, Moon, Phone, Receipt, Sun, Trash2, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Eye, EyeOff, Lock, LogOut, Mail, MessageCircle, Monitor, Moon, Phone, Receipt, Smartphone, Sun, Trash2, User } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { T, display, ease, campoCls, Campo, Mensagem, soDigitos, mascaraWhats, Avatar, fotoDaConta } from './ui';
 import { AppLayout, Carregando, TituloPagina } from './AppLayout';
@@ -18,9 +18,9 @@ const whatsParaTela = (w: string | null) => {
   return mascaraWhats(d.length > 11 && d.startsWith('55') ? d.slice(2) : d);
 };
 
-function Secao({ titulo, sub, children }: { titulo: string; sub: string; children: React.ReactNode }) {
+function Secao({ id, titulo, sub, children }: { id?: string; titulo: string; sub: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl p-6 md:p-8 grid md:grid-cols-[15rem_1fr] gap-6 md:gap-10" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+    <section id={id} className="scroll-mt-20 lg:scroll-mt-6 rounded-2xl p-6 md:p-8 grid md:grid-cols-[15rem_1fr] gap-6 md:gap-10" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
       <div>
         <h2 className="font-bold text-[18px]" style={display}>{titulo}</h2>
         <p className="text-[13.5px] mt-1 leading-relaxed" style={{ color: T.mute }}>{sub}</p>
@@ -91,37 +91,106 @@ const formaDeEntrar = (sessao: Session) => {
 
 const botaoClaro = 'inline-flex items-center gap-2 h-11 px-4 rounded-[10px] text-[14px] font-semibold transition-colors hover:bg-slate-100 disabled:opacity-50';
 
-/* Este aparelho e "sair de todos" (a conta já fica conectada em 1 aparelho por vez) */
-function Acesso({ sessao }: { sessao: Session }) {
+/* Um acesso à conta (cada login fica registrado no banco, SQL 036) */
+type AcessoConta = { id: number; descricao: string | null; local: string | null; ip: string | null; criado_em: string; este_aparelho: boolean };
+
+/* "Hoje, 14:32" · "Ontem, 09:10" · "12 de nov., 08:00" */
+const quando = (iso: string) => {
+  const d = new Date(iso);
+  const agora = new Date();
+  const dia = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dias = Math.round((dia(agora) - dia(d)) / 86_400_000);
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const data = dias === 0 ? 'Hoje' : dias === 1 ? 'Ontem'
+    : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(d.getFullYear() !== agora.getFullYear() ? { year: 'numeric' as const } : {}) });
+  return `${data}, ${hora}`;
+};
+const ehCelular = (descricao: string | null) => /Android|iOS/.test(descricao ?? '');
+const VISIVEIS = 5;
+
+/* Últimos acessos (para a pessoa conferir se foi ela), forma de entrar e "sair de todos".
+   A conta já fica conectada em 1 aparelho por vez. */
+function Acesso({ sessao, soGoogle }: { sessao: Session; soGoogle: boolean }) {
+  const [acessos, setAcessos] = useState<AcessoConta[] | null>(null);
+  const [verTodos, setVerTodos] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState('');
+  useEffect(() => {
+    supabase.rpc('academy_meus_acessos')
+      .then(({ data, error }) => setAcessos(error ? [] : (data ?? []) as AcessoConta[]));
+  }, [sessao]);
   const sairDeTodos = async () => {
     setSaindo(true); setErro('');
     const { error } = await supabase.auth.signOut({ scope: 'global' });
     if (error) { setSaindo(false); return setErro('Não foi possível sair agora. Tente de novo.'); }
     navegar('/', { substituir: true });
   };
-  const linhas = [
-    { icone: Monitor, titulo: 'Este aparelho', texto: `${descricaoDispositivo() || 'Navegador'} · conectado agora` },
-    { icone: Lock, titulo: 'Forma de entrar', texto: formaDeEntrar(sessao) },
-  ];
+
+  // Ainda sem histórico (ex.: entrou antes de existir o registro): mostra ao menos este aparelho
+  const lista: AcessoConta[] = acessos?.length ? acessos
+    : [{ id: 0, descricao: descricaoDispositivo() || 'Navegador', local: null, ip: null, criado_em: '', este_aparelho: true }];
+  const atual = lista.find(a => a.este_aparelho)?.id; // o mais recente deste navegador
+  const mostrados = verTodos ? lista : lista.slice(0, VISIVEIS);
+
   return (
-    <div className="space-y-4">
-      <ul className="rounded-xl" style={{ border: `1px solid ${T.rule}` }}>
-        {linhas.map((l, i) => (
-          <li key={l.titulo} className="flex items-center gap-3 px-4 py-3.5" style={i ? { borderTop: `1px solid ${T.rule}` } : undefined}>
-            <l.icone size={18} strokeWidth={1.75} className="shrink-0" style={{ color: T.mute }} />
-            <div className="min-w-0">
-              <p className="text-[14px] font-semibold" style={{ color: T.ink }}>{l.titulo}</p>
-              <p className="text-[13px]" style={{ color: T.mute }}>{l.texto}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <Mensagem erro={erro} aviso="" />
-      <button onClick={sairDeTodos} disabled={saindo} className={botaoClaro} style={{ color: T.ink2, border: `1px solid ${T.rule}` }}>
-        <LogOut size={16} strokeWidth={1.75} /> {saindo ? 'Saindo…' : 'Sair de todos os aparelhos'}
-      </button>
+    <div className="space-y-5">
+      <div>
+        <p className="text-[14px] font-semibold mb-2.5" style={{ color: T.ink }}>Últimos acessos</p>
+        {acessos === null ? (
+          <p className="text-[14px]" style={{ color: T.mute }}>Carregando…</p>
+        ) : (
+          <ul className="rounded-xl" style={{ border: `1px solid ${T.rule}` }}>
+            {mostrados.map((a, i) => {
+              const Icone = ehCelular(a.descricao) ? Smartphone : Monitor;
+              const detalhes = [a.criado_em ? quando(a.criado_em) : 'Conectado agora', a.local].filter(Boolean).join(' · ');
+              return (
+                <li key={a.id} className="flex items-start gap-3 px-4 py-3.5" style={i ? { borderTop: `1px solid ${T.rule}` } : undefined}>
+                  <Icone size={18} strokeWidth={1.75} className="shrink-0 mt-0.5" style={{ color: a.id === atual ? T.accent : T.mute }} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-semibold" style={{ color: T.ink }}>
+                      {a.descricao || 'Navegador'}
+                      {a.id === atual && <span className="font-medium" style={{ color: T.accent }}> · Este aparelho</span>}
+                    </p>
+                    <p className="text-[13px]" style={{ color: T.mute }}>{detalhes}</p>
+                    {a.ip && <p className="sm:hidden text-[12.5px] tabular-nums break-all" style={{ color: T.mute }}>IP {a.ip}</p>}
+                  </div>
+                  {a.ip && <p className="hidden sm:block shrink-0 text-[12.5px] tabular-nums mt-0.5" style={{ color: T.mute }}>IP {a.ip}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {lista.length > VISIVEIS && (
+          <button type="button" onClick={() => setVerTodos(v => !v)} className="mt-2 text-[13.5px] font-medium hover:underline underline-offset-4" style={{ color: T.accent }}>
+            {verTodos ? 'Mostrar menos' : `Ver todos (${lista.length})`}
+          </button>
+        )}
+        {acessos !== null && !acessos.length && (
+          <p className="mt-2 text-[13px]" style={{ color: T.mute }}>Os próximos acessos à sua conta vão aparecer aqui.</p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3 rounded-xl px-4 py-3.5" style={{ border: `1px solid ${T.rule}` }}>
+        <Lock size={18} strokeWidth={1.75} className="shrink-0" style={{ color: T.mute }} />
+        <div className="min-w-0">
+          <p className="text-[14px] font-semibold" style={{ color: T.ink }}>Forma de entrar</p>
+          <p className="text-[13px]" style={{ color: T.mute }}>{formaDeEntrar(sessao)}</p>
+        </div>
+      </div>
+
+      <div className="pt-5" style={{ borderTop: `1px solid ${T.rule}` }}>
+        <p className="text-[14px] leading-relaxed" style={{ color: T.ink2 }}>
+          <strong style={{ color: T.ink }}>Não reconhece algum acesso?</strong>{' '}
+          {soGoogle
+            ? <>Troque a senha da sua conta Google e depois clique em <strong>Sair de todos os aparelhos</strong>.</>
+            : <><button type="button" onClick={() => document.getElementById('senha')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="font-medium underline underline-offset-2" style={{ color: T.accent }}>Troque sua senha</button> e depois clique em <strong>Sair de todos os aparelhos</strong>.</>}
+        </p>
+        <Mensagem erro={erro} aviso="" />
+        <button onClick={sairDeTodos} disabled={saindo} className={`${botaoClaro} mt-4`} style={{ color: T.ink2, border: `1px solid ${T.rule}` }}>
+          <LogOut size={16} strokeWidth={1.75} /> {saindo ? 'Saindo…' : 'Sair de todos os aparelhos'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -404,7 +473,7 @@ export default function Perfil({ sessao }: { sessao: Session }) {
             <PreferenciasEstudo />
           </Secao>
 
-          <Secao titulo="Senha" sub={soGoogle
+          <Secao id="senha" titulo="Senha" sub={soGoogle
             ? 'Você entra pelo Google. Se quiser, defina uma senha para também entrar com e-mail e senha.'
             : 'Use pelo menos 8 caracteres, misturando letras e números.'}>
             <form onSubmit={trocarSenha} noValidate className="space-y-5">
@@ -427,8 +496,8 @@ export default function Perfil({ sessao }: { sessao: Session }) {
             </form>
           </Secao>
 
-          <Secao titulo="Acesso" sub="Sua conta fica conectada em um aparelho por vez: ao entrar em outro, este é desconectado.">
-            <Acesso sessao={sessao} />
+          <Secao titulo="Acesso e segurança" sub="Veja quando e de onde entraram na sua conta. Ela fica conectada em um aparelho por vez: ao entrar em outro, o anterior é desconectado.">
+            <Acesso sessao={sessao} soGoogle={soGoogle} />
           </Secao>
 
           <Secao titulo="Minhas compras" sub="Seus pedidos e pagamentos. Clique em um pedido para ver os detalhes.">

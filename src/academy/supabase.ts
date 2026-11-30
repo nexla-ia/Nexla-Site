@@ -63,6 +63,17 @@ export const descricaoDispositivo = () => {
   return [nav, so].filter(Boolean).join(' · ');
 };
 
+/* Local aproximado (cidade, UF) informado pela Vercel, para o histórico de acessos. Sem resposta em 2 s, segue sem. */
+async function localAproximado() {
+  try {
+    const r = await fetch('/api/local', { signal: AbortSignal.timeout?.(2000) });
+    return r.ok ? ((await r.json()).local as string) || null : null;
+  } catch { return null; }
+}
+/* Este aparelho vira o da conta e o acesso entra no histórico (Meu perfil → Últimos acessos) */
+const assumirSessao = async () =>
+  supabase.rpc('academy_assumir_sessao', { p_descricao: descricaoDispositivo(), p_local: await localAproximado() });
+
 export function useSessaoUnica(sessao: Session | null | undefined) {
   const uid = sessao?.user.id;
   useEffect(() => {
@@ -71,12 +82,12 @@ export function useSessaoUnica(sessao: Session | null | undefined) {
     const verificar = async () => {
       if (leMarca('nexla_novo_login')) {
         desmarcarNovoLogin();
-        await supabase.rpc('academy_assumir_sessao', { p_descricao: descricaoDispositivo() });
+        await assumirSessao();
         return;
       }
       const { data, error } = await supabase.rpc('academy_sessao_status');
       if (!vivo || error) return; // sem o 017 no banco, a trava fica desligada
-      if (data === 'livre') await supabase.rpc('academy_assumir_sessao', { p_descricao: descricaoDispositivo() });
+      if (data === 'livre') await assumirSessao();
       if (data === 'outro') {
         marca('nexla_sessao_encerrada', '1');
         await supabase.auth.signOut({ scope: 'local' }); // só este aparelho; o novo continua conectado

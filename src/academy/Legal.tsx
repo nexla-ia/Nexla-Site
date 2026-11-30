@@ -103,6 +103,7 @@ const PRIVACIDADE = (): Secao[] => [
     'Cadastro: nome, e-mail, WhatsApp e senha. A senha é guardada de forma criptografada pelo nosso provedor de login, e nem a equipe da Nexla consegue vê-la.',
     'Login com Google: se você escolher entrar com a sua conta Google, recebemos do Google o seu nome, e-mail e foto de perfil. Não temos acesso à sua senha do Google.',
     'Uso da plataforma: cursos em que você está matriculado, aulas concluídas, comentários, avaliações, certificados emitidos e o aparelho conectado no momento (usado para manter uma sessão por vez).',
+    'Segurança da conta: os seus últimos 20 acessos, com aparelho e navegador, data e hora, endereço IP e cidade aproximada, para você conferir em Meu perfil se foi você mesmo que entrou.',
     'Compras: pedidos, valores, cupons usados, forma e situação do pagamento. Os dados do cartão são informados diretamente ao Mercado Pago e não ficam com a Nexla.',
     'Preferências: se você aceitou receber comunicações de marketing.',
     'Origem e navegação: de onde você chegou na primeira visita (por exemplo, o anúncio ou o link de uma campanha), as páginas da Academy que você abre e as aulas iniciadas, ligados a um código anônimo do navegador e, depois do cadastro, à sua conta.',
