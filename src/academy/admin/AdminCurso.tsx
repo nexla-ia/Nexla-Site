@@ -194,7 +194,7 @@ function EditorAula({ aula, modulos, moduloAtual, onFechar, onSalvo }: {
             </select>
           </Rotulo>
           <div>
-            <Rotulo texto="ID do vídeo (Bunny Stream)" dica="Cole o ID do vídeo (Video ID / GUID) da biblioteca do Bunny Stream. A duração da aula vem do próprio vídeo.">
+            <Rotulo texto="ID do vídeo (Bunny Stream)" dica="Cole o ID do vídeo (Video ID / GUID) da biblioteca do Bunny Stream. A duração vem do próprio vídeo. Aula só com material? Deixe em branco: o aluno vê os arquivos para baixar no lugar do vídeo.">
               <input className={inputCls} value={videoId} placeholder="ex.: 3f2a9c1e-..." onChange={e => setVideoId(e.target.value)} />
             </Rotulo>
             {duracao.lendo && <p className="text-[12.5px] mt-1.5" style={{ color: T.mute }}>Lendo a duração do vídeo…</p>}
@@ -300,17 +300,22 @@ function AbaAulas({ curso, recarregar, irConfig }: { curso: CursoA; recarregar: 
           <ul>
             {m.academy_lessons.map((a, ai) => (
               <li key={a.id} className="flex items-center gap-3 px-4 py-2.5" style={ai ? { borderTop: `1px solid ${T.rule}` } : undefined}>
-                <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: a.video_id ? 'rgba(34,197,94,0.1)' : 'rgba(245,158,11,0.12)', color: a.video_id ? 'var(--a-green)' : 'var(--a-amber)' }}
-                  title={a.video_id ? 'Com vídeo' : 'Sem vídeo'}>
-                  <Video size={16} strokeWidth={1.75} />
-                </span>
+                {(() => {
+                  const so = !a.video_id && a.academy_lesson_materials.length > 0; // aula só de material
+                  return (
+                    <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ background: a.video_id ? 'rgba(34,197,94,0.1)' : so ? 'rgba(79,70,229,0.08)' : 'rgba(245,158,11,0.12)', color: a.video_id ? 'var(--a-green)' : so ? T.accent : 'var(--a-amber)' }}
+                      title={a.video_id ? 'Com vídeo' : so ? 'Aula de material' : 'Sem vídeo'}>
+                      {so ? <FileText size={16} strokeWidth={1.75} /> : <Video size={16} strokeWidth={1.75} />}
+                    </span>
+                  );
+                })()}
                 <button onClick={() => setEditando({ aula: a, modulo: m.id })} className="flex-1 min-w-0 text-left">
                   <span className="block text-[14.5px] font-medium truncate" style={{ color: T.ink }}>{ai + 1}. {a.titulo}</span>
                   <span className="flex flex-wrap items-center gap-x-2.5 text-[12px]" style={{ color: T.mute }}>
-                    {a.duracao_seg < 60 ? `${a.duracao_seg} s` : `${Math.round(a.duracao_seg / 60)} min`}
+                    {!a.video_id ? (a.academy_lesson_materials.length > 0 ? 'Material' : '') : a.duracao_seg < 60 ? `${a.duracao_seg} s` : `${Math.round(a.duracao_seg / 60)} min`}
                     {a.gratuita && <span className="font-semibold" style={{ color: T.accent }}>grátis</span>}
-                    {!a.video_id && <span style={{ color: 'var(--a-amber)' }}>sem vídeo</span>}
+                    {!a.video_id && !a.academy_lesson_materials.length && <span style={{ color: 'var(--a-amber)' }}>sem vídeo</span>}
                     {a.academy_lesson_materials.length > 0 && <span className="inline-flex items-center gap-1"><Paperclip size={12} /> {a.academy_lesson_materials.length}</span>}
                   </span>
                 </button>

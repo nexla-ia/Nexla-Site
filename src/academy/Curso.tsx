@@ -5,7 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { T, LOGO, display, ease } from './ui';
 import { AppLayout, BarraProgresso, Carregando } from './AppLayout';
 import { Link, navegar, parametro } from './router';
-import { supabase, organizar, pct, minutos, plural, acessoLiberado, acessoAbreEm, diaHora, CERTIFICADO_MIN, SELECT_CURSO, type Aula, type Curso as CursoT } from './supabase';
+import { supabase, organizar, pct, minutos, plural, semVideo, acessoLiberado, acessoAbreEm, diaHora, CERTIFICADO_MIN, SELECT_CURSO, type Aula, type Curso as CursoT } from './supabase';
 import Comunidade from './Comunidade';
 import Avaliacao from './Avaliacao';
 import PaginaCurso from './PaginaCurso';
@@ -32,15 +32,16 @@ async function buscarSugestao(cursoAtual: string, uid: string): Promise<Sugestao
 }
 
 /* Materiais da aula (planilhas, PDFs): baixados por link temporário do Storage, só para quem pode assistir */
-function MateriaisAula({ aulaId }: { aulaId: string }) {
-  const [lista, setLista] = useState<{ id: string; nome: string; arquivo: string }[]>([]);
+function MateriaisAula({ aulaId, destaque = false, vazio }: { aulaId: string; destaque?: boolean; vazio?: React.ReactNode }) {
+  const [lista, setLista] = useState<{ id: string; nome: string; arquivo: string }[] | null>(null);
   const [baixando, setBaixando] = useState('');
   useEffect(() => {
-    setLista([]);
+    setLista(null);
     supabase.from('academy_lesson_materials').select('id, nome, arquivo').eq('lesson_id', aulaId).order('criado_em')
       .then(({ data }) => setLista((data ?? []) as { id: string; nome: string; arquivo: string }[]));
   }, [aulaId]);
-  if (!lista.length) return null;
+  if (!lista) return null;
+  if (!lista.length) return <>{vazio ?? null}</>;
 
   const baixar = async (m: { id: string; nome: string; arquivo: string }) => {
     setBaixando(m.id);
@@ -50,11 +51,13 @@ function MateriaisAula({ aulaId }: { aulaId: string }) {
   };
 
   return (
-    <div className="mt-6">
-      <p className="text-[13px] font-semibold mb-2.5" style={{ color: T.ink2 }}>Materiais da aula</p>
-      <ul className="grid sm:grid-cols-2 gap-2.5">
+    <div className={destaque ? '' : 'mt-6'}>
+      {destaque
+        ? <h2 className="font-bold text-[17px] mb-3" style={display}>{plural(lista.length, 'arquivo para baixar', 'arquivos para baixar')}</h2>
+        : <p className="text-[13px] font-semibold mb-2.5" style={{ color: T.ink2 }}>Materiais da aula</p>}
+      <ul className={destaque ? 'grid gap-2.5' : 'grid sm:grid-cols-2 gap-2.5'}>
         {lista.map(m => (
-          <li key={m.id}>
+          <li key={m.id} className="min-w-0">
             <button onClick={() => baixar(m)} disabled={baixando === m.id}
               className="w-full flex items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-slate-50 disabled:opacity-60"
               style={{ background: T.card, border: `1px solid ${T.rule}` }}>
@@ -183,7 +186,8 @@ function ListaAulas({ curso, aulaId, feitas, matriculado, percentual, abrir }: {
               <span className="flex-1 min-w-0">
                 <span className="block text-[14px] font-semibold leading-snug">{m.titulo}</span>
                 <span className="block text-[12px] mt-0.5" style={{ color: T.mute }}>
-                  {feitasMod}/{plural(m.academy_lessons.length, 'aula', 'aulas')} · {minutos(m.academy_lessons.reduce((s, a) => s + a.duracao_seg, 0))}
+                  {feitasMod}/{plural(m.academy_lessons.length, 'aula', 'aulas')}
+                  {m.academy_lessons.some(a => !semVideo(a)) && ` · ${minutos(m.academy_lessons.reduce((s, a) => s + (semVideo(a) ? 0 : a.duracao_seg), 0))}`}
                 </span>
               </span>
               <ChevronDown size={17} strokeWidth={1.75} className="shrink-0 transition-transform" style={{ color: T.mute, transform: aberto ? 'rotate(180deg)' : 'none' }} />
@@ -202,12 +206,13 @@ function ListaAulas({ curso, aulaId, feitas, matriculado, percentual, abrir }: {
                         <span className="mt-0.5 shrink-0">
                           {ok ? <CheckCircle2 size={17} strokeWidth={2} color="#22C55E" fill="rgba(34,197,94,0.12)" />
                             : bloqueada ? <Lock size={15} strokeWidth={1.75} style={{ color: '#94A3B8' }} />
+                            : semVideo(a) ? <FileText size={16} strokeWidth={1.75} style={{ color: atual ? T.accent : '#94A3B8' }} />
                             : atual ? <PlayCircle size={17} strokeWidth={1.75} style={{ color: T.accent }} />
                             : <Circle size={17} strokeWidth={1.5} style={{ color: '#CBD5E1' }} />}
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-[13.5px] leading-snug" style={{ color: atual ? T.ink : T.ink2, fontWeight: atual ? 600 : 400 }}>{a.titulo}</span>
-                          <span className="block text-[12px] mt-0.5" style={{ color: T.mute }}>{minutos(a.duracao_seg)}{a.gratuita && ' · grátis'}</span>
+                          <span className="block text-[12px] mt-0.5" style={{ color: T.mute }}>{semVideo(a) ? 'Material' : minutos(a.duracao_seg)}{a.gratuita && ' · grátis'}</span>
                         </span>
                       </button>
                     </li>
@@ -254,7 +259,7 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
     let vivo = true;
     (async () => {
       const uid = sessao.user.id;
-      const { data: c } = await supabase.from('academy_courses').select(SELECT_CURSO).eq('slug', slug).maybeSingle();
+      const { data: c } = await supabase.from('academy_courses').select(SELECT_CURSO.replace('gratuita))', 'gratuita, video_id))')).eq('slug', slug).maybeSingle();
       if (!vivo) return;
       if (!c) return setDados('nao-encontrado');
       const curso = organizar(c as unknown as CursoT);
@@ -338,6 +343,7 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
   const percentual = pct(feitas.size, curso.aulas.length);
   const concluida = feitas.has(aula.id);
   const liberada = pode(aula.id);
+  const material = liberada && semVideo(aula); // aula sem vídeo: os arquivos tomam o lugar do player
 
   const abrir = (id: string) => {
     setErro('');
@@ -391,7 +397,7 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
         <span className="hidden sm:block text-[13px] shrink-0" style={{ color: T.mute }}>Aula {i + 1} de {curso.aulas.length}</span>
       </div>
       <p className="flex items-center gap-1.5 text-[13px] mt-1.5" style={{ color: T.mute }}>
-        <Clock size={14} strokeWidth={1.75} /> {minutos(aula.duracao_seg)}
+        {material ? <><FileText size={14} strokeWidth={1.75} /> Material da aula</> : <><Clock size={14} strokeWidth={1.75} /> {minutos(aula.duracao_seg)}</>}
         {aula.gratuita && <span className="ml-2 text-[12px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'rgba(79,70,229,0.08)', color: T.accent }}>Aula grátis</span>}
       </p>
     </div>
@@ -447,9 +453,15 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
             {!teatro && cabecalhoAula}
 
             <div className={`mx-auto ${teatro ? '' : 'mt-5'}`} style={teatro ? { maxWidth: 'calc((100vh - 13.5rem) * 16 / 9)' } : undefined}>
-              <Player key={aula.id} aulaId={aula.id} liberada={liberada} fim={fim} proxima={proxima} abrir={abrir} setFim={setFim}
+              {material ? (
+                <div className="rounded-xl p-5 sm:p-6" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+                  {aula.descricao && <p className="text-[15px] leading-relaxed mb-5" style={{ color: T.ink2 }}>{aula.descricao}</p>}
+                  <MateriaisAula aulaId={aula.id} destaque
+                    vazio={!aula.descricao && <p className="text-[14.5px]" style={{ color: T.mute }}>O conteúdo desta aula ainda não foi publicado.</p>} />
+                </div>
+              ) : <Player key={aula.id} aulaId={aula.id} liberada={liberada} fim={fim} proxima={proxima} abrir={abrir} setFim={setFim}
                 onFimVideo={() => { if (!concluida && lerPreferencia('concluirAuto')) alternar(); else if (concluida && proxima) setFim(true); }}
-                marca={sessao.user.email} userId={admin ? undefined : sessao.user.id} />
+                marca={sessao.user.email} userId={admin ? undefined : sessao.user.id} />}
 
             {/* Ações da aula: concluir, teatro, anterior e próxima (estilo "Próxima atividade" da Alura) */}
             <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -510,14 +522,14 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
               </div>
             )}
 
-            {aula.descricao && (
+            {aula.descricao && !material && (
               <section className="mt-10">
                 <h2 className="font-bold text-[17px]" style={display}>Sobre esta aula</h2>
                 <p className="text-[15px] leading-relaxed mt-2" style={{ color: T.ink2 }}>{aula.descricao}</p>
               </section>
             )}
 
-            {liberada && <MateriaisAula aulaId={aula.id} />}
+            {liberada && !material && <MateriaisAula aulaId={aula.id} />}
 
             {/* Comentários da aula (só para quem pode assistir a ela) */}
             {liberada && <Comunidade sessao={sessao} aulaId={aula.id} />}

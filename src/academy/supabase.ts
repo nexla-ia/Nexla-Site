@@ -142,7 +142,9 @@ export function erroAuth(msg: string) {
 }
 
 /* ─── Tipos e consulta de cursos com progresso ─────────────────── */
-export type Aula   = { id: string; titulo: string; descricao: string | null; ordem: number; duracao_seg: number; gratuita: boolean };
+export type Aula   = { id: string; titulo: string; descricao: string | null; ordem: number; duracao_seg: number; gratuita: boolean; video_id?: string | null };
+/* Aula sem vídeo = aula de material (PDF, planilha) ou de leitura. Só a página do curso (logado) lê o video_id. */
+export const semVideo = (a: Aula) => a.video_id !== undefined && !a.video_id?.trim();
 export type Modulo = { id: string; titulo: string; ordem: number; academy_lessons: Aula[] };
 export type Curso  = { id: string; slug: string; titulo: string; subtitulo: string | null; ordem: number; capa: string | null; categorias: string[] | null; nivel: string | null; academy_modules: Modulo[] } & Lancamento;
 
