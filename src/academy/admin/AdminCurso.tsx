@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Eye, Rocket, Send, FileText, ImageIcon, Layers, ListVideo, Paperclip, Pencil, Plus,
+  Archive, ArrowDown, ArrowLeft, ArrowUp, Check, CheckCircle2, CircleDashed, Copy, Eye, Link2, Rocket, Send, FileText, ImageIcon, Layers, ListVideo, Paperclip, Pencil, Plus,
   Settings, Trash2, Upload, Users, Video, X,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
@@ -24,6 +24,7 @@ type CursoA = {
   aprendizados: string[]; certificado: boolean; carga_horaria_h: number | null; academy_modules: ModuloA[];
 } & Lancamento;
 
+type Aba = 'aulas' | 'alunos' | 'config' | 'publicacao';
 const MATERIAIS = 'academy-materiais';
 const CAPAS = 'academy-capas';
 const SELECT = 'id, slug, titulo, subtitulo, descricao, capa, publicado, arquivado, ordem, destaque, categorias, nivel, instrutor, aprendizados, certificado, carga_horaria_h, '
@@ -852,38 +853,48 @@ function ConfirmarArquivar({ titulo, ocupado, onFechar, onConfirmar }: { titulo:
   );
 }
 
-/* ─── Aba Publicação: situação, lançamento e apagar, tudo num lugar ── */
-function OpcaoSituacao({ ativo, icone: Icone, cor, titulo, texto, acao, onClick, ocupado }: {
-  ativo: boolean; icone: typeof Send; cor: string; titulo: string; texto: string; acao: string; onClick: () => void; ocupado: boolean;
+/* ─── Aba Publicação: situação, conferência, lançamento, link e apagar ── */
+const SITUACOES = {
+  rascunho:  { titulo: 'Rascunho',  texto: 'Só você vê este curso. Publique quando estiver pronto.', cor: '#94A3B8' },
+  publicado: { titulo: 'No ar',     texto: 'Aparece em Explorar cursos e está à venda.', cor: '#22C55E' },
+  arquivado: { titulo: 'Arquivado', texto: 'Fora do catálogo e sem vendas. Quem já comprou continua assistindo.', cor: '#F59E0B' },
+} as const;
+
+/* Linha de opção (estilo lista de configurações) */
+function LinhaOpcao({ icone: Icone, titulo, texto, perigo = false, children }: {
+  icone: typeof Send; titulo: string; texto: React.ReactNode; perigo?: boolean; children: React.ReactNode;
 }) {
   return (
-    <button onClick={onClick} disabled={ativo || ocupado} aria-pressed={ativo}
-      className={`group relative w-full text-left rounded-2xl p-5 transition-colors ${ativo ? 'cursor-default' : 'hover:bg-[var(--a-soft2)] disabled:opacity-60'}`}
-      style={{ background: ativo ? 'rgba(79,70,229,0.05)' : T.card, border: `1.5px solid ${ativo ? T.accent : T.rule}` }}>
-      <div className="flex items-start justify-between gap-3">
-        <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${cor}1A`, color: cor }}>
-          <Icone size={19} strokeWidth={1.75} />
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 px-5 md:px-6 py-4">
+      <div className="flex items-start gap-3.5 flex-1 min-w-0">
+        <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          style={perigo ? { background: 'rgba(220,38,38,0.08)', color: 'var(--a-red)' } : { background: 'var(--a-soft)', color: T.ink2 }}>
+          <Icone size={17} strokeWidth={1.75} />
         </span>
-        <span className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-          style={ativo ? { background: T.accent, color: '#fff' } : { border: `1.5px solid ${T.rule}` }}>
-          {ativo && <Check size={12} strokeWidth={3} />}
-        </span>
+        <div className="min-w-0">
+          <p className="text-[14.5px] font-semibold" style={{ color: perigo ? 'var(--a-red)' : T.ink }}>{titulo}</p>
+          <p className="text-[13px] leading-relaxed mt-0.5 break-words" style={{ color: T.mute }}>{texto}</p>
+        </div>
       </div>
-      <p className="font-bold text-[16px] mt-4" style={{ ...display, color: T.ink }}>{titulo}</p>
-      <p className="text-[13.5px] leading-relaxed mt-1" style={{ color: T.mute }}>{texto}</p>
-      <p className="text-[13.5px] font-semibold mt-4" style={{ color: ativo ? 'var(--a-green)' : T.accent }}>
-        {ativo ? 'Situação atual' : <span className="inline-flex items-center gap-1">{acao} <ArrowRight size={14} strokeWidth={2} className="transition-transform group-hover:translate-x-0.5" /></span>}
-      </p>
-    </button>
+      <div className="shrink-0 sm:pl-0 pl-[3.125rem]">{children}</div>
+    </div>
   );
 }
+const botaoLinha = 'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13.5px] font-semibold transition-colors hover:bg-[var(--a-soft)] disabled:opacity-50';
 
-function AbaPublicacao({ curso, recarregar }: { curso: CursoA; recarregar: () => Promise<void> }) {
+function AbaPublicacao({ curso, recarregar, irPara }: { curso: CursoA; recarregar: () => Promise<void>; irPara: (a: Aba) => void }) {
   const [lancando, setLancando] = useState(false);
   const [apagando, setApagando] = useState(false);
   const [arquivando, setArquivando] = useState(false);
   const [mudando, setMudando] = useState(false);
   const [erro, setErro] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const [preco, setPreco] = useState<number | null | undefined>(undefined); // undefined = carregando; null = sem preço
+
+  useEffect(() => {
+    supabase.from('academy_products').select('preco, preco_promocional').eq('course_id', curso.id).eq('tipo', 'curso').maybeSingle()
+      .then(({ data }) => setPreco(data ? Number(data.preco_promocional ?? data.preco) : null));
+  }, [curso.id]);
 
   // Publicar / arquivar: grava na hora (não depende do Salvar das Configurações)
   const mudarStatus = async (publicado: boolean) => {
@@ -899,57 +910,104 @@ function AbaPublicacao({ curso, recarregar }: { curso: CursoA; recarregar: () =>
     mudarStatus(true);
   };
 
-  const rascunho = !curso.publicado && !curso.arquivado;
+  const chave = curso.publicado ? 'publicado' : curso.arquivado ? 'arquivado' : 'rascunho';
+  const sit = SITUACOES[chave];
   const agendado = antesDoLancamento(curso);
+  const aulas = curso.academy_modules.flatMap(m => m.academy_lessons);
+  const vazias = aulas.filter(a => !a.video_id && !a.academy_lesson_materials.length).length;
+  const link = `${window.location.origin}/academy/curso/${curso.slug}`;
+
+  // Conferência antes de publicar (só a aula é obrigatória; o resto é recomendação)
+  const itens = [
+    { ok: aulas.length > 0 && !vazias, texto: !aulas.length ? 'Nenhuma aula ainda' : vazias ? `${plural(vazias, 'aula sem vídeo nem material', 'aulas sem vídeo nem material')}` : `${plural(aulas.length, 'aula', 'aulas')} com conteúdo`, ir: 'aulas' as Aba },
+    { ok: !!curso.capa, texto: curso.capa ? 'Foto de capa' : 'Sem foto de capa', ir: 'config' as Aba },
+    { ok: !!curso.descricao?.trim(), texto: curso.descricao?.trim() ? 'Descrição da página de vendas' : 'Sem descrição', ir: 'config' as Aba },
+    { ok: preco != null, texto: preco === undefined ? 'Preço' : preco === null ? 'Sem preço definido' : preco === 0 ? 'Curso gratuito' : `Preço: ${reaisAdmin(preco)}`, ir: 'config' as Aba },
+  ];
+  const pendentes = itens.filter(i => !i.ok).length;
+
   const lancamento = agendado
     ? `Lança em ${diaHora(curso.lancamento_em!)}.${curso.prevenda ? ' Pré-venda ligada.' : ' Até lá aparece como "Em breve".'}`
-    : curso.lancamento_em ? `Lançado em ${diaHora(curso.lancamento_em)}.` : 'Sem data marcada: o curso abre assim que for publicado.';
+    : curso.lancamento_em ? `Lançado em ${diaHora(curso.lancamento_em)}.` : 'Sem data marcada: abre assim que for publicado.';
+
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(link); setCopiado(true); window.setTimeout(() => setCopiado(false), 2000); } catch { /* sem permissão */ }
+  };
 
   return (
     <div className="space-y-5">
-      <Cartao titulo="Situação" sub="Muda na hora, sem precisar salvar.">
-        {rascunho && (
-          <p className="text-[13.5px] leading-relaxed mb-4 rounded-xl px-4 py-3" style={{ background: 'var(--a-soft2)', color: T.ink2, border: `1px solid ${T.rule}` }}>
-            <strong>Rascunho:</strong> só você vê este curso. Publique quando as aulas estiverem prontas.
-          </p>
-        )}
-        <div className="grid sm:grid-cols-2 gap-3">
-          <OpcaoSituacao ativo={curso.publicado} icone={Send} cor="#16A34A" titulo="No ar" ocupado={mudando}
-            texto="Aparece em Explorar cursos e está à venda."
-            acao={mudando ? 'Publicando…' : curso.arquivado ? 'Publicar de novo' : 'Publicar agora'} onClick={publicar} />
-          <OpcaoSituacao ativo={!!curso.arquivado && !curso.publicado} icone={Archive} cor="#64748B" titulo="Arquivado" ocupado={mudando}
-            texto="Sai do catálogo e para de vender. Quem já comprou continua assistindo."
-            acao="Arquivar" onClick={() => { setErro(''); setArquivando(true); }} />
-        </div>
-        {erro && <p className="text-[13.5px] mt-3" style={{ color: 'var(--a-red)' }}>{erro}</p>}
-      </Cartao>
-
-      <Cartao titulo="Lançamento" sub="Data de abertura, pré-venda e acesso antecipado para quem comprar antes.">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(79,70,229,0.1)', color: T.accent }}>
-              <Rocket size={18} strokeWidth={1.75} />
-            </span>
-            <p className="text-[14px] leading-relaxed" style={{ color: T.ink2 }}>{lancamento}</p>
+      {/* Situação + ação principal */}
+      <section className="rounded-2xl overflow-hidden" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+        <div className="p-5 md:p-7 flex flex-col md:flex-row md:items-center gap-5">
+          <div className="flex-1 min-w-0">
+            <p className="inline-flex items-center gap-2 text-[13px] font-medium" style={{ color: T.mute }}>
+              <span className="w-2 h-2 rounded-full" style={{ background: sit.cor }} /> Situação do curso
+            </p>
+            <h2 className="font-bold text-[26px] leading-tight mt-1.5" style={display}>{sit.titulo}</h2>
+            <p className="text-[14.5px] leading-relaxed mt-1" style={{ color: T.mute }}>{sit.texto}</p>
           </div>
-          <button onClick={() => setLancando(true)} className={`${botaoSecundario} shrink-0`} style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
-            {agendado ? 'Editar lançamento' : 'Configurar lançamento'}
-          </button>
+          <div className="flex flex-wrap gap-2.5 shrink-0">
+            {chave === 'publicado' ? (
+              <>
+                <a href={link} target="_blank" rel="noopener" className={`${botaoSecundario}`} style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
+                  <Eye size={16} strokeWidth={1.75} /> Ver página
+                </a>
+                <button onClick={() => { setErro(''); setArquivando(true); }} disabled={mudando} className={botaoSecundario} style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
+                  <Archive size={16} strokeWidth={1.75} /> Arquivar
+                </button>
+              </>
+            ) : (
+              <button onClick={publicar} disabled={mudando} className={`${botaoPrimario} h-12 px-6 text-[15px] disabled:opacity-60`}>
+                <Send size={17} strokeWidth={1.75} /> {mudando ? 'Publicando…' : chave === 'arquivado' ? 'Publicar de novo' : 'Publicar curso'}
+              </button>
+            )}
+          </div>
         </div>
-      </Cartao>
+        {erro && <p className="px-5 md:px-7 -mt-2 pb-5 text-[13.5px]" style={{ color: 'var(--a-red)' }}>{erro}</p>}
 
-      <Cartao titulo="Apagar curso" sub="Remove o curso, as aulas e o progresso dos alunos. Não dá para desfazer." perigo>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <p className="flex-1 text-[14px] leading-relaxed" style={{ color: T.ink2 }}>
-            Só quer tirar do ar? Use <strong>Arquivado</strong>: nada é apagado e quem comprou continua assistindo.
+        {/* Conferência */}
+        <div className="px-5 md:px-7 py-5" style={{ background: 'var(--a-soft2)', borderTop: `1px solid ${T.rule}` }}>
+          <p className="text-[13px] font-semibold" style={{ color: T.ink2 }}>
+            {pendentes ? `Antes de publicar: ${plural(pendentes, 'item para revisar', 'itens para revisar')}` : 'Tudo pronto para o aluno'}
           </p>
-          <button onClick={() => setApagando(true)} disabled={mudando}
-            className="shrink-0 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[10px] text-[14px] font-semibold transition-colors hover:bg-[rgba(220,38,38,0.08)] disabled:opacity-50"
-            style={{ color: 'var(--a-red)', border: '1px solid rgba(185,28,28,0.3)' }}>
-            <Trash2 size={15} strokeWidth={1.75} /> Apagar curso
-          </button>
+          <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5 mt-3">
+            {itens.map(i => (
+              <li key={i.texto} className="flex items-center gap-2.5 min-w-0 text-[14px]">
+                {i.ok
+                  ? <CheckCircle2 size={18} strokeWidth={2} className="shrink-0" style={{ color: 'var(--a-green)' }} />
+                  : <CircleDashed size={18} strokeWidth={1.75} className="shrink-0" style={{ color: 'var(--a-amber)' }} />}
+                <span className="truncate" style={{ color: i.ok ? T.ink2 : T.ink }}>{i.texto}</span>
+                {!i.ok && preco !== undefined && (
+                  <button onClick={() => irPara(i.ir)} className="shrink-0 text-[13px] font-semibold hover:underline underline-offset-4" style={{ color: T.accent }}>
+                    Resolver
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
-      </Cartao>
+      </section>
+
+      {/* Outras opções */}
+      <section className="rounded-2xl divide-y divide-[var(--a-rule)]" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+        <LinhaOpcao icone={Rocket} titulo="Lançamento" texto={lancamento}>
+          <button onClick={() => setLancando(true)} className={botaoLinha} style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
+            {agendado ? 'Editar' : 'Configurar'}
+          </button>
+        </LinhaOpcao>
+        <LinhaOpcao icone={Link2} titulo="Link da página de vendas" texto={link.replace(/^https?:\/\//, '')}>
+          <button onClick={copiar} className={botaoLinha} style={{ color: copiado ? 'var(--a-green)' : T.ink, border: `1px solid ${T.rule}` }}>
+            {copiado ? <><Check size={15} strokeWidth={2.25} /> Copiado</> : <><Copy size={15} strokeWidth={1.75} /> Copiar</>}
+          </button>
+        </LinhaOpcao>
+        <LinhaOpcao icone={Trash2} titulo="Apagar curso" perigo
+          texto={<>Remove o curso, as aulas e o progresso dos alunos. Só quer tirar do ar? Use <strong style={{ color: T.ink2 }}>Arquivar</strong>.</>}>
+          <button onClick={() => setApagando(true)} disabled={mudando} className={botaoLinha}
+            style={{ color: 'var(--a-red)', border: '1px solid rgba(185,28,28,0.3)' }}>
+            Apagar
+          </button>
+        </LinhaOpcao>
+      </section>
 
       <AnimatePresence>
         {arquivando && <ConfirmarArquivar titulo={curso.titulo} ocupado={mudando} onFechar={() => setArquivando(false)} onConfirmar={() => mudarStatus(false)} />}
@@ -959,9 +1017,9 @@ function AbaPublicacao({ curso, recarregar }: { curso: CursoA; recarregar: () =>
     </div>
   );
 }
+const reaisAdmin = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /* ─── Página do curso no admin: cabeçalho + abas ─────────────────── */
-type Aba = 'aulas' | 'alunos' | 'config' | 'publicacao';
 const lerAba = (): Aba => { const a = parametro('aba'); return a === 'config' || a === 'alunos' || a === 'publicacao' ? a : 'aulas'; };
 
 function Editor({ nome, id }: { nome: string; id: string }) {
@@ -1044,10 +1102,10 @@ function Editor({ nome, id }: { nome: string; id: string }) {
         </div>
 
         {/* Abas */}
-        <div className="flex gap-1 mb-6 overflow-x-auto acad-scroll" role="tablist" style={{ borderBottom: `1px solid ${T.rule}` }}>
+        <div className="flex gap-1 mb-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" style={{ boxShadow: `inset 0 -1px 0 ${T.rule}` }}>
           {ABAS.map(a => (
             <button key={a.id} role="tab" aria-selected={aba === a.id} onClick={() => trocarAba(a.id)}
-              className="shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 h-11 text-[14.5px] font-semibold -mb-px transition-colors"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 h-11 text-[14.5px] font-semibold transition-colors"
               style={{ color: aba === a.id ? T.accent : T.mute, borderBottom: `2px solid ${aba === a.id ? T.accent : 'transparent'}` }}>
               <a.icone size={16} strokeWidth={1.75} /> {a.texto}
             </button>
@@ -1057,7 +1115,7 @@ function Editor({ nome, id }: { nome: string; id: string }) {
         {aba === 'aulas' && <AbaAulas curso={curso} recarregar={recarregar} irConfig={() => trocarAba('config')} />}
         {aba === 'alunos' && <AbaAlunos cursoId={curso.id} />}
         {aba === 'config' && <AbaConfig key={curso.id} curso={curso} recarregar={recarregar} />}
-        {aba === 'publicacao' && <AbaPublicacao curso={curso} recarregar={recarregar} />}
+        {aba === 'publicacao' && <AbaPublicacao curso={curso} recarregar={recarregar} irPara={trocarAba} />}
       </motion.div>
     </AdminLayout>
   );
