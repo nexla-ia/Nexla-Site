@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, ChevronRight, Eye, EyeOff, Lock, LogOut, Mail, MessageCircle, Monitor, Moon, Phone, Receipt, Smartphone, Sun, Trash2, User } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, LogOut, Mail, MessageCircle, Monitor, Moon, Phone, Receipt, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Trash2, User, UserRound } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { T, display, ease, campoCls, Campo, Mensagem, soDigitos, mascaraWhats, Avatar, fotoDaConta } from './ui';
 import { AppLayout, Carregando, TituloPagina } from './AppLayout';
 import { supabase, erroAuth, provedoresDa, descricaoDispositivo, pedidoExpirado } from './supabase';
 import { reais } from './Compra';
 import { lerPreferencia, salvarPreferencia, EVENTO_CARREGADAS, type Preferencia } from './preferencias';
-import { Link, navegar } from './router';
+import { Link, navegar, parametro } from './router';
 import { useTema, type Tema } from './tema';
 
 const WHATSAPP_NEXLA = '556999300101';
@@ -20,15 +20,27 @@ const whatsParaTela = (w: string | null) => {
 
 function Secao({ id, titulo, sub, children }: { id?: string; titulo: string; sub: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-20 lg:scroll-mt-6 rounded-2xl p-6 md:p-8 grid md:grid-cols-[15rem_1fr] gap-6 md:gap-10" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
-      <div>
-        <h2 className="font-bold text-[18px]" style={display}>{titulo}</h2>
-        <p className="text-[13.5px] mt-1 leading-relaxed" style={{ color: T.mute }}>{sub}</p>
-      </div>
-      <div>{children}</div>
+    <section id={id} className="scroll-mt-20 lg:scroll-mt-6 rounded-2xl p-6 md:p-8" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+      <h2 className="font-bold text-[18px]" style={display}>{titulo}</h2>
+      <p className="text-[13.5px] mt-1 leading-relaxed max-w-2xl" style={{ color: T.mute }}>{sub}</p>
+      <div className="mt-6">{children}</div>
     </section>
   );
 }
+
+/* Categorias do perfil (o endereço guarda a aberta: /perfil?aba=seguranca) */
+const CATEGORIAS = [
+  { id: 'dados',        texto: 'Meus dados',   icone: UserRound },
+  { id: 'seguranca',    texto: 'Segurança',    icone: KeyRound },
+  { id: 'preferencias', texto: 'Preferências', icone: SlidersHorizontal },
+  { id: 'compras',      texto: 'Compras',      icone: Receipt },
+  { id: 'privacidade',  texto: 'Privacidade',  icone: ShieldCheck },
+] as const;
+type Categoria = typeof CATEGORIAS[number]['id'];
+const lerCategoria = (): Categoria => {
+  const a = parametro('aba');
+  return CATEGORIAS.find(c => c.id === a)?.id ?? 'dados';
+};
 
 function Interruptor({ ligado, onChange, children }: { ligado: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
@@ -63,7 +75,7 @@ function Aparencia() {
         const ativo = tema === t.id;
         return (
           <button key={t.id} type="button" role="radio" aria-checked={ativo} onClick={e => escolher(t.id, e)}
-            className="relative rounded-xl p-4 text-left transition-colors hover:bg-slate-50"
+            className="relative flex flex-col items-start justify-start rounded-xl p-4 text-left transition-colors hover:bg-slate-50"
             style={{ border: `1.5px solid ${T.rule}` }}>
             {ativo && (
               <motion.span layoutId="tema-ativo" aria-hidden className="absolute -inset-[1.5px] rounded-xl pointer-events-none"
@@ -379,6 +391,22 @@ export default function Perfil({ sessao }: { sessao: Session }) {
   const [msgSenha, setMsgSenha] = useState({ erro: '', aviso: '' });
   const soGoogle = !provedoresDa(sessao).includes('email'); // conta do Google pode definir uma senha também
 
+  const [aba, setAba] = useState<Categoria>(lerCategoria);
+  useEffect(() => {
+    const aoNavegar = () => setAba(lerCategoria());
+    window.addEventListener('popstate', aoNavegar);
+    return () => window.removeEventListener('popstate', aoNavegar);
+  }, []);
+  // Celular: as categorias rolam de lado; mostra sempre a aberta
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('[aria-label="Categorias do perfil"] [aria-selected=true]');
+    if (el && window.innerWidth < 1024) el.parentElement?.scrollTo({ left: el.offsetLeft - 16, behavior: 'smooth' });
+  }, [aba, carregado]);
+  const trocarAba = (a: Categoria) => {
+    setAba(a);
+    navegar(a === 'dados' ? '/perfil' : `/perfil?aba=${a}`, { substituir: true });
+  };
+
   useEffect(() => {
     supabase.from('academy_profiles').select('nome, whatsapp, consentimento_marketing').eq('id', sessao.user.id).maybeSingle()
       .then(({ data }) => {
@@ -427,10 +455,9 @@ export default function Perfil({ sessao }: { sessao: Session }) {
   return (
     <AppLayout nome={nomeSalvo}>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
-        <TituloPagina titulo="Meu perfil" sub="Seus dados de acesso e de contato." />
+        <TituloPagina titulo="Meu perfil" sub="Seus dados, a segurança da conta e as suas preferências." />
 
-        <div className="space-y-5">
-          <section className="rounded-2xl p-6 md:p-8 flex items-center gap-4 md:gap-5" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+        <section className="rounded-2xl p-6 md:p-8 flex items-center gap-4 md:gap-5 mb-6 lg:mb-8" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
             <Avatar grande foto={fotoDaConta(sessao)} nome={nomeSalvo} email={sessao.user.email ?? ''} fundo={`linear-gradient(135deg, ${T.accent}, ${T.violet})`} />
             <div className="min-w-0">
               <p className="font-bold text-[20px] truncate" style={display}>{nomeSalvo || sessao.user.email}</p>
@@ -439,8 +466,27 @@ export default function Perfil({ sessao }: { sessao: Session }) {
             </div>
           </section>
 
+        <div className="lg:grid lg:grid-cols-[13.5rem_1fr] lg:gap-8 lg:items-start">
+          {/* Celular e tablet: abas que rolam de lado · Computador: menu na lateral, fixo ao rolar */}
+          <div role="tablist" aria-label="Categorias do perfil"
+            className="flex lg:flex-col gap-1 mb-6 lg:mb-0 lg:sticky lg:top-6 overflow-x-auto overflow-y-hidden lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shadow-[inset_0_-1px_0_var(--a-rule)] lg:shadow-none">
+            {CATEGORIAS.map(c => {
+              const ativa = aba === c.id;
+              return (
+                <button key={c.id} type="button" role="tab" aria-selected={ativa} onClick={() => trocarAba(c.id)}
+                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2.5 h-11 px-4 lg:px-3.5 text-[14.5px] font-semibold transition-colors border-b-2 lg:border-b-0 lg:rounded-[10px] ${ativa ? 'lg:bg-[var(--a-soft)]' : 'border-transparent hover:text-[var(--a-ink)] lg:hover:bg-[var(--a-soft)]'}`}
+                  style={{ color: ativa ? T.accent : T.mute, borderBottomColor: ativa ? T.accent : undefined }}>
+                  <c.icone size={17} strokeWidth={1.75} className="shrink-0" /> {c.texto}
+                </button>
+              );
+            })}
+          </div>
+
+          <motion.div key={aba} role="tabpanel" className="space-y-5 min-w-0"
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease }}>
+          {aba === 'dados' && (
           <Secao titulo="Dados pessoais" sub="O nome completo é o que aparece nos seus certificados.">
-            <form onSubmit={salvarDados} noValidate className="space-y-5">
+            <form onSubmit={salvarDados} noValidate className="space-y-5 max-w-xl">
               <Campo label="Nome completo" icon={User}>
                 <input className={campoCls} value={nome} onChange={e => setNome(e.target.value)} autoComplete="name" placeholder="Seu nome e sobrenome" />
               </Campo>
@@ -464,7 +510,9 @@ export default function Perfil({ sessao }: { sessao: Session }) {
               </button>
             </form>
           </Secao>
+          )}
 
+          {aba === 'preferencias' && <>
           <Secao titulo="Aparência" sub="Escolha entre o modo claro e o escuro. Fica salvo na sua conta.">
             <Aparencia />
           </Secao>
@@ -472,11 +520,13 @@ export default function Perfil({ sessao }: { sessao: Session }) {
           <Secao titulo="Preferências de estudo" sub="Como as aulas funcionam para você. Fica salvo na sua conta e vale em qualquer aparelho.">
             <PreferenciasEstudo />
           </Secao>
+          </>}
 
+          {aba === 'seguranca' && <>
           <Secao id="senha" titulo="Senha" sub={soGoogle
             ? 'Você entra pelo Google. Se quiser, defina uma senha para também entrar com e-mail e senha.'
             : 'Use pelo menos 8 caracteres, misturando letras e números.'}>
-            <form onSubmit={trocarSenha} noValidate className="space-y-5">
+            <form onSubmit={trocarSenha} noValidate className="space-y-5 max-w-xl">
               <Campo label="Nova senha" icon={Lock}>
                 <input type={verSenha ? 'text' : 'password'} className={`${campoCls} pr-12`} value={senha}
                   onChange={e => setSenha(e.target.value)} autoComplete="new-password" placeholder="Mínimo de 8 caracteres" />
@@ -496,14 +546,18 @@ export default function Perfil({ sessao }: { sessao: Session }) {
             </form>
           </Secao>
 
-          <Secao titulo="Acesso e segurança" sub="Veja quando e de onde entraram na sua conta. Ela fica conectada em um aparelho por vez: ao entrar em outro, o anterior é desconectado.">
+          <Secao titulo="Acessos à conta" sub="Veja quando e de onde entraram na sua conta. Ela fica conectada em um aparelho por vez: ao entrar em outro, o anterior é desconectado.">
             <Acesso sessao={sessao} soGoogle={soGoogle} />
           </Secao>
+          </>}
 
+          {aba === 'compras' && (
           <Secao titulo="Minhas compras" sub="Seus pedidos e pagamentos. Clique em um pedido para ver os detalhes.">
             <MinhasCompras sessao={sessao} />
           </Secao>
+          )}
 
+          {aba === 'privacidade' && (
           <Secao titulo="Seus dados (LGPD)" sub="Você pode excluir a sua conta e os seus dados a qualquer momento.">
             <p className="text-[14px] leading-relaxed mb-4" style={{ color: T.ink2 }}>
               Ao excluir a conta, você perde o acesso aos cursos, ao progresso e aos certificados.
@@ -516,6 +570,8 @@ export default function Perfil({ sessao }: { sessao: Session }) {
               <MessageCircle size={15} strokeWidth={1.75} /> Prefere falar com a gente? WhatsApp
             </a>
           </Secao>
+          )}
+          </motion.div>
         </div>
       </motion.div>
     </AppLayout>
