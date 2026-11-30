@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Eye, Rocket, FileText, ImageIcon, Layers, ListVideo, Paperclip, Pencil, Plus,
+  Archive, ArrowDown, ArrowLeft, ArrowUp, Eye, Rocket, Send, FileText, ImageIcon, Layers, ListVideo, Paperclip, Pencil, Plus,
   Settings, Trash2, Upload, Users, Video, X,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
@@ -20,13 +20,13 @@ type AulaA = { id: string; titulo: string; descricao: string | null; ordem: numb
 type ModuloA = { id: string; titulo: string; ordem: number; academy_lessons: AulaA[] };
 type CursoA = {
   id: string; slug: string; titulo: string; subtitulo: string | null; descricao: string | null; capa: string | null;
-  publicado: boolean; ordem: number; destaque: boolean; categorias: string[] | null; nivel: string | null; instrutor: string | null;
+  publicado: boolean; arquivado?: boolean | null; ordem: number; destaque: boolean; categorias: string[] | null; nivel: string | null; instrutor: string | null;
   aprendizados: string[]; certificado: boolean; carga_horaria_h: number | null; academy_modules: ModuloA[];
 } & Lancamento;
 
 const MATERIAIS = 'academy-materiais';
 const CAPAS = 'academy-capas';
-const SELECT = 'id, slug, titulo, subtitulo, descricao, capa, publicado, ordem, destaque, categorias, nivel, instrutor, aprendizados, certificado, carga_horaria_h, '
+const SELECT = 'id, slug, titulo, subtitulo, descricao, capa, publicado, arquivado, ordem, destaque, categorias, nivel, instrutor, aprendizados, certificado, carga_horaria_h, '
   + 'lancamento_em, antecipado_dias, prevenda, prevenda_preco, '
   + 'academy_modules(id, titulo, ordem, academy_lessons(id, titulo, descricao, ordem, duracao_seg, gratuita, video_id, academy_lesson_materials(id, nome, arquivo, tamanho)))';
 const NIVEIS = [{ v: '', t: 'Não informar' }, { v: 'iniciante', t: 'Iniciante' }, { v: 'intermediario', t: 'Intermediário' }, { v: 'avancado', t: 'Avançado' }];
@@ -409,7 +409,7 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
   const [f, setF] = useState({
     titulo: curso.titulo, slug: curso.slug, subtitulo: curso.subtitulo ?? '', descricao: curso.descricao ?? '',
     categorias: categoriasDe(curso), nivel: curso.nivel ?? '', instrutor: curso.instrutor ?? '',
-    aprendizados: curso.aprendizados.join('\n'), publicado: curso.publicado, destaque: curso.destaque,
+    aprendizados: curso.aprendizados.join('\n'), destaque: curso.destaque,
     ordem: String(curso.ordem),
   });
   const [salvando, setSalvando] = useState(false);
@@ -439,7 +439,7 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
       titulo: f.titulo.trim(), slug: f.slug, subtitulo: f.subtitulo.trim() || null, descricao: f.descricao.trim() || null,
       categorias: f.categorias, categoria: f.categorias[0] ?? null, nivel: f.nivel || null, instrutor: f.instrutor.trim() || null,
       aprendizados: f.aprendizados.split('\n').map(s => s.trim()).filter(Boolean),
-      publicado: f.publicado, destaque: f.destaque, ordem: Number(f.ordem) || 0,
+      destaque: f.destaque, ordem: Number(f.ordem) || 0,
       // Todo curso emite certificado; a carga horária é a soma da duração das aulas (calculada ao emitir)
       certificado: true, carga_horaria_h: null,
     }).eq('id', curso.id);
@@ -498,7 +498,6 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
     ? `Apagar o módulo "${m.titulo}" e as ${m.academy_lessons.length} aulas dele? O progresso dos alunos nessas aulas também será apagado.`
     : `Apagar o módulo "${m.titulo}"?`) && acao(() => supabase.from('academy_modules').delete().eq('id', m.id));
 
-  const [apagando, setApagando] = useState(false);
 
   const iconeBtn = 'w-8 h-8 rounded-md flex items-center justify-center hover:bg-slate-100 disabled:opacity-30';
 
@@ -577,9 +576,8 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
         <p className="text-[12.5px] mt-2" style={{ color: T.mute }}>Clique no nome para renomear. Salva sozinho ao sair do campo.</p>
       </Cartao>
 
-      <Cartao titulo="Vitrine e publicação" sub="Rascunho: só o admin vê. Publicado: aparece em Explorar cursos.">
+      <Cartao titulo="Vitrine" sub="Como o curso aparece em Explorar cursos. Publicar, arquivar e apagar ficam no topo da página.">
         <div className="space-y-4">
-          <Chave ligado={f.publicado} onChange={v => muda('publicado', v)} texto={f.publicado ? 'Publicado' : 'Rascunho'} />
           <Chave ligado={f.destaque} onChange={v => muda('destaque', v)} texto="Curso em destaque (selo na vitrine)" />
           <div className="w-40"><Rotulo texto="Ordem na vitrine" dica="Menor aparece primeiro."><input type="number" className={inputCls} value={f.ordem} onChange={e => muda('ordem', e.target.value)} /></Rotulo></div>
         </div>
@@ -597,14 +595,6 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
         </button>
       </div>
 
-      <Cartao titulo="Apagar curso" sub="Remove o curso, as aulas, as matrículas e o progresso dos alunos. Para só esconder, deixe como rascunho." perigo>
-        <button onClick={() => setApagando(true)} className={botaoSecundario} style={{ color: 'var(--a-red)', border: '1px solid rgba(185,28,28,0.3)' }}>
-          <Trash2 size={15} strokeWidth={1.75} /> Apagar curso
-        </button>
-      </Cartao>
-      <AnimatePresence>
-        {apagando && <ConfirmarApagar curso={curso} onFechar={() => setApagando(false)} />}
-      </AnimatePresence>
     </div>
     </SalvarTudo.Provider>
   );
@@ -676,7 +666,7 @@ function ConfirmarApagar({ curso, onFechar }: { curso: CursoA; onFechar: () => v
         )}
         {curso.publicado && (
           <p className="text-[13px] mt-3 leading-relaxed" style={{ color: T.mute }}>
-            Só quer tirar do ar? Mude de Publicado para Rascunho acima e salve: o curso some do catálogo e nada é apagado.
+            Só quer tirar do ar? Use Arquivar: o curso sai do catálogo, quem comprou continua assistindo e nada é apagado.
           </p>
         )}
 
@@ -805,7 +795,7 @@ function JanelaLancamento({ curso, onFechar, onSalvo }: { curso: CursoA; onFecha
           )}
           {!curso.publicado && (
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--a-amber)' }}>
-              O curso está como Rascunho: para aparecer como "Em breve" no catálogo, publique em Configurações.
+              O curso ainda não está publicado: para aparecer como "Em breve" no catálogo, clique em Publicar no topo da página.
             </p>
           )}
           {prevenda && normal === null && (
@@ -832,12 +822,61 @@ function JanelaLancamento({ curso, onFechar, onSalvo }: { curso: CursoA; onFecha
   );
 }
 
+/* ─── Confirmação de arquivar ─────────────────────────────────────── */
+function ConfirmarArquivar({ titulo, ocupado, onFechar, onConfirmar }: { titulo: string; ocupado: boolean; onFechar: () => void; onConfirmar: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !ocupado) onFechar(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [ocupado, onFechar]);
+  return (
+    <motion.div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,0.55)' }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { if (!ocupado) onFechar(); }}>
+      <motion.div role="dialog" aria-modal="true" aria-label="Arquivar curso" onClick={e => e.stopPropagation()}
+        className="w-full max-w-md rounded-2xl p-6" style={{ background: T.card, color: T.ink, border: `1px solid ${T.rule}` }}
+        initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.2, ease }}>
+        <h2 className="font-bold text-[19px] leading-snug" style={display}>Arquivar “{titulo}”?</h2>
+        <ul className="mt-4 space-y-2 text-[14px] leading-relaxed" style={{ color: T.ink2 }}>
+          <li className="flex gap-2.5"><span className="mt-[9px] w-1 h-1 rounded-full shrink-0" style={{ background: T.mute }} />Sai de Explorar cursos e para de vender.</li>
+          <li className="flex gap-2.5"><span className="mt-[9px] w-1 h-1 rounded-full shrink-0" style={{ background: T.mute }} />Quem já comprou continua assistindo normalmente.</li>
+          <li className="flex gap-2.5"><span className="mt-[9px] w-1 h-1 rounded-full shrink-0" style={{ background: T.mute }} />Nada é apagado: dá para publicar de novo quando quiser.</li>
+        </ul>
+        <div className="flex justify-end gap-3 mt-6">
+          <button onClick={onFechar} disabled={ocupado} className={botaoSecundario} style={{ color: T.mute, border: `1px solid ${T.rule}` }}>Cancelar</button>
+          <button onClick={onConfirmar} disabled={ocupado} className={botaoPrimario}>
+            <Archive size={15} strokeWidth={1.75} /> {ocupado ? 'Arquivando…' : 'Arquivar'}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 /* ─── Página do curso no admin: cabeçalho + abas ─────────────────── */
 function Editor({ nome, id }: { nome: string; id: string }) {
   const [curso, setCurso] = useState<CursoA | 'erro' | null>(null);
   type Aba = 'aulas' | 'alunos' | 'config';
   const [aba, setAba] = useState<Aba>(() => { const a = parametro('aba'); return a === 'config' || a === 'alunos' ? a : 'aulas'; });
   const [lancando, setLancando] = useState(false);
+  const [apagando, setApagando] = useState(false);
+  const [arquivando, setArquivando] = useState(false);
+  const [mudando, setMudando] = useState(false);
+  const [erroPub, setErroPub] = useState('');
+  // Publicar / arquivar: grava na hora (não depende do Salvar das Configurações)
+  const mudarStatus = async (publicado: boolean) => {
+    if (!curso || curso === 'erro') return;
+    setMudando(true); setErroPub('');
+    const { error } = await supabase.from('academy_courses').update({ publicado, arquivado: !publicado }).eq('id', curso.id);
+    setMudando(false);
+    if (error) return setErroPub('Não foi possível salvar agora. Confira se o 035_arquivar_curso.sql foi rodado e tente de novo.');
+    setArquivando(false);
+    await recarregar();
+  };
+  const publicar = () => {
+    if (curso && curso !== 'erro' && !totalAulas(curso)) return setErroPub('Adicione pelo menos uma aula antes de publicar.');
+    mudarStatus(true);
+  };
+  const arquivar = () => mudarStatus(false);
 
   const recarregar = useCallback(async () => {
     const { data, error } = await supabase.from('academy_courses').select(SELECT).eq('id', id).maybeSingle();
@@ -886,7 +925,7 @@ function Editor({ nome, id }: { nome: string; id: string }) {
               <h1 className="font-bold leading-tight" style={{ ...display, fontSize: 'clamp(22px,2.8vw,30px)' }}>{curso.titulo}</h1>
               <span className="text-[11.5px] font-bold px-2.5 py-1 rounded-full"
                 style={curso.publicado ? { background: 'var(--a-green-bg)', color: 'var(--a-green)' } : { background: 'var(--a-soft)', color: T.mute }}>
-                {curso.publicado ? 'Publicado' : 'Rascunho'}
+                {curso.publicado ? 'Publicado' : curso.arquivado ? 'Arquivado' : 'Rascunho'}
               </span>
               {antesDoLancamento(curso) && (
                 <span className="text-[11.5px] font-bold px-2.5 py-1 rounded-full" style={{ background: 'rgba(99,102,241,0.12)', color: T.accent }}>
@@ -904,11 +943,45 @@ function Editor({ nome, id }: { nome: string; id: string }) {
               <Rocket size={15} strokeWidth={1.75} /> {antesDoLancamento(curso) ? 'Lançamento' : 'Lançar curso'}
             </button>
             <Link para={`/curso/${curso.slug}`} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[14px] font-semibold hover:bg-white"
-              style={{ color: T.accent, border: '1px solid rgba(79,70,229,0.3)' }}>
+              style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
               <Eye size={15} strokeWidth={1.75} /> Ver como aluno
             </Link>
           </div>
         </div>
+
+        {/* Publicação: publicar, arquivar e apagar */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl px-4 py-3.5 mb-6" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+          <p className="flex-1 text-[13.5px] leading-relaxed" style={{ color: erroPub ? 'var(--a-red)' : T.mute }}>
+            {erroPub || (curso.publicado
+              ? 'No ar: aparece em Explorar cursos e está à venda.'
+              : curso.arquivado
+                ? 'Arquivado: fora do catálogo e sem vendas. Quem já comprou continua assistindo.'
+                : 'Rascunho: só você vê. Publique quando as aulas estiverem prontas.')}
+          </p>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button onClick={() => setApagando(true)} disabled={mudando}
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[14px] font-semibold transition-colors hover:bg-[rgba(220,38,38,0.08)] disabled:opacity-50"
+              style={{ color: 'var(--a-red)', border: '1px solid rgba(185,28,28,0.3)' }}>
+              <Trash2 size={15} strokeWidth={1.75} /> Apagar
+            </button>
+            {curso.publicado ? (
+              <button onClick={() => setArquivando(true)} disabled={mudando}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[14px] font-semibold hover:bg-white disabled:opacity-50"
+                style={{ color: T.ink, border: `1px solid ${T.rule}` }}>
+                <Archive size={15} strokeWidth={1.75} /> Arquivar
+              </button>
+            ) : (
+              <button onClick={publicar} disabled={mudando}
+                className="acad-btn inline-flex items-center gap-1.5 h-10 px-5 rounded-[10px] text-[14px] font-semibold text-white disabled:opacity-60">
+                <Send size={15} strokeWidth={1.75} /> {mudando ? 'Publicando…' : curso.arquivado ? 'Publicar de novo' : 'Publicar'}
+              </button>
+            )}
+          </div>
+        </div>
+        <AnimatePresence>
+          {arquivando && <ConfirmarArquivar titulo={curso.titulo} ocupado={mudando} onFechar={() => setArquivando(false)} onConfirmar={arquivar} />}
+          {apagando && <ConfirmarApagar curso={curso} onFechar={() => setApagando(false)} />}
+        </AnimatePresence>
         <AnimatePresence>
           {lancando && <JanelaLancamento curso={curso} onFechar={() => setLancando(false)} onSalvo={() => { setLancando(false); recarregar(); }} />}
         </AnimatePresence>

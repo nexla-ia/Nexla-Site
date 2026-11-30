@@ -9,7 +9,7 @@ import { supabase } from '../supabase';
 import { SoAdmin, AdminLayout, TituloAdmin, botaoPrimario, CAPA_PADRAO } from './comum';
 
 type Bloco = {
-  id: string; slug: string; titulo: string; publicado: boolean; ordem: number; capa: string | null;
+  id: string; slug: string; titulo: string; publicado: boolean; arquivado: boolean; ordem: number; capa: string | null;
   destaque: boolean; modulos: number; aulas: number; alunos: number;
 };
 
@@ -20,16 +20,16 @@ function Lista({ nome }: { nome: string }) {
   useEffect(() => {
     Promise.all([
       supabase.from('academy_courses')
-        .select('id, slug, titulo, publicado, ordem, capa, destaque, academy_modules(id, academy_lessons(id)), academy_enrollments(user_id, ativo)')
+        .select('id, slug, titulo, publicado, arquivado, ordem, capa, destaque, academy_modules(id, academy_lessons(id)), academy_enrollments(user_id, ativo)')
         .order('ordem'),
       supabase.from('academy_profiles').select('id').eq('role', 'admin'),
     ]).then(([{ data, error }, adms]) => {
         const admins = new Set((adms.data ?? []).map(a => a.id as string)); // admin não conta como aluno
         if (error) { setErro('Não foi possível carregar os cursos. Confira se o 007 e o 010 (supabase/) foram rodados.'); setCursos([]); return; }
-        setCursos((data ?? []).map(c => {
+        setCursos((data ?? []).sort((a, b) => Number(!!a.arquivado) - Number(!!b.arquivado)).map(c => {
           const mods = (c.academy_modules ?? []) as { id: string; academy_lessons: { id: string }[] }[];
           return {
-            id: c.id as string, slug: c.slug as string, titulo: c.titulo as string, publicado: !!c.publicado,
+            id: c.id as string, slug: c.slug as string, titulo: c.titulo as string, publicado: !!c.publicado, arquivado: !!c.arquivado,
             ordem: c.ordem as number, capa: c.capa as string | null, destaque: !!c.destaque,
             modulos: mods.length, aulas: mods.reduce((s, m) => s + (m.academy_lessons?.length ?? 0), 0),
             alunos: ((c.academy_enrollments ?? []) as { user_id: string; ativo: boolean }[]).filter(m => m.ativo && !admins.has(m.user_id)).length,
@@ -57,7 +57,7 @@ function Lista({ nome }: { nome: string }) {
                     : <span className="absolute inset-0 flex items-center justify-center" style={{ color: 'rgba(224,231,255,0.5)' }}><ImageIcon size={28} strokeWidth={1.5} /></span>}
                   <span className="absolute top-3 left-3 text-[11.5px] font-bold px-2.5 py-1 rounded-full"
                     style={c.publicado ? { background: 'var(--a-green-bg)', color: 'var(--a-green)' } : { background: 'var(--a-vidro)', color: T.mute }}>
-                    {c.publicado ? 'Publicado' : 'Rascunho'}
+                    {c.publicado ? 'Publicado' : c.arquivado ? 'Arquivado' : 'Rascunho'}
                   </span>
                   {c.destaque && (
                     <span className="absolute top-3 right-3 inline-flex items-center gap-1 text-[11.5px] font-bold px-2.5 py-1 rounded-full" style={{ background: '#FEF3C7', color: 'var(--a-amber)' }}>
