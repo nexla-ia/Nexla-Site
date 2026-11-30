@@ -14,7 +14,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, Sparkles,
   Dumbbell, HardHat, Store, Stethoscope, Plane,
   UtensilsCrossed, Scissors, Scale, Calculator, Wand2,
-  RefreshCw, Play, X, Volume2, VolumeX,
+  RefreshCw, Play, X, Volume2, VolumeX, Menu,
 } from 'lucide-react';
 
 /* ─── Palette ────────────────────────────────────────────────── */
@@ -939,18 +939,21 @@ function ShowcaseCarousel({ onCta }: { onCta: () => void }) {
           </div>
 
           {/* Dots */}
-          <div className="flex justify-center flex-wrap gap-2 mt-4 md:mt-6 px-2">
+          <div className="flex justify-center flex-wrap mt-2 md:mt-4 px-2">
             {SHOWCASE.map((_, i) => (
+              // Área de toque maior que a bolinha (8 px é pequeno demais para o dedo)
               <button
                 key={i}
                 onClick={() => go(i)}
                 aria-label={`Ir para slide ${i + 1}`}
-                className="h-2 rounded-full transition-all"
-                style={{
-                  width: i === index ? 28 : 8,
-                  background: i === index ? C.indigo : 'rgba(79,70,229,0.25)',
-                }}
-              />
+                className="h-8 px-1.5 flex items-center"
+              >
+                <span className="block h-2 rounded-full transition-all"
+                  style={{
+                    width: i === index ? 28 : 8,
+                    background: i === index ? C.indigo : 'rgba(79,70,229,0.25)',
+                  }} />
+              </button>
             ))}
           </div>
         </>
@@ -1701,6 +1704,7 @@ export default function App() {
   const [navScrolled,   setNavScrolled]   = useState(false);
   const [activeSection, setActiveSection] = useState('inicio');
   const [navDark,       setNavDark]       = useState(false);
+  const [menuAberto,    setMenuAberto]    = useState(false); // telas menores: links num menu que abre
 
   const { scrollY } = useScroll();
   const heroY = useTransform(scrollY, [0, 600], [0, -60]);
@@ -1761,6 +1765,7 @@ export default function App() {
   }, []);
 
   const scrollTo = (id: string) => {
+    setMenuAberto(false);
     document.getElementById(id)?.scrollIntoView({ behavior:'smooth' });
     setActiveSection(id);
   };
@@ -1818,12 +1823,12 @@ export default function App() {
             <span className="font-display font-bold text-xl transition-colors duration-300" style={{ color:navText }}>Nexla</span>
           </motion.button>
 
-          <div className="hidden md:flex items-center gap-0.5 lg:gap-1">
+          <div className="hidden xl:flex items-center gap-1">
             {navLinks.map(l => {
               const isActive = activeSection === l.id;
               return (
                 <button key={l.id} onClick={() => scrollTo(l.id)}
-                  className="relative px-3 lg:px-3.5 py-1.5 text-[13px] lg:text-sm font-medium rounded-full transition-colors duration-300 group"
+                  className="relative px-3.5 py-1.5 text-sm font-medium whitespace-nowrap rounded-full transition-colors duration-300 group"
                   style={{ color: isActive ? navText : navMuted }}
                 >
                   {isActive && (
@@ -1854,18 +1859,43 @@ export default function App() {
 
           <div className="flex items-center gap-1.5 sm:gap-3">
             {/* Nexla Academy: plataforma de cursos (entrada própria em /academy) */}
-            <a href="/academy/" className="relative px-3 lg:px-3.5 py-1.5 text-[13px] lg:text-sm font-semibold rounded-full transition-colors duration-300 hover:opacity-80"
+            <a href="/academy/" className="relative px-3 lg:px-3.5 py-1.5 text-[13px] lg:text-sm font-semibold whitespace-nowrap rounded-full transition-colors duration-300 hover:opacity-80"
               style={{ color: navText }}>
               Academy
             </a>
             <MagneticBtn onClick={() => scrollTo('contato')}
-              className="px-4 md:px-5 py-2 md:py-2.5 rounded-full font-semibold text-xs md:text-sm"
+              className="px-4 md:px-5 py-2 md:py-2.5 rounded-full font-semibold text-xs md:text-sm whitespace-nowrap"
               style={{ background:`linear-gradient(135deg,${C.indigo},${C.violet})`, color:'#fff', boxShadow:`0 4px 16px rgba(79,70,229,0.28)` }}>
               <span className="hidden sm:inline">Falar com a Nexla</span>
               <span className="sm:hidden">Falar</span>
             </MagneticBtn>
+            <button onClick={() => setMenuAberto(v => !v)} aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuAberto}
+              className="xl:hidden w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center transition-colors"
+              style={{ color: navText, background: menuAberto ? navHover : 'transparent' }}>
+              {menuAberto ? <X size={22} strokeWidth={1.75} /> : <Menu size={22} strokeWidth={1.75} />}
+            </button>
           </div>
         </div>
+
+        {/* Telas menores: as seções num menu que abre embaixo da barra */}
+        <AnimatePresence>
+          {menuAberto && (
+            <motion.div className="xl:hidden overflow-hidden"
+              initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              style={{ borderTop: `1px solid ${navDark ? 'rgba(241,245,249,0.1)' : 'rgba(15,23,42,0.08)'}` }}>
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 grid sm:grid-cols-2 md:grid-cols-3 gap-1">
+                {navLinks.map(l => (
+                  <button key={l.id} onClick={() => scrollTo(l.id)}
+                    className="text-left px-3 py-3 rounded-xl text-[15px] font-medium transition-colors"
+                    style={{ color: activeSection === l.id ? navText : navMuted, background: activeSection === l.id ? navHover : 'transparent' }}>
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.nav>
 
       {/* ── Hero ────────────────────────────────────────────────── */}

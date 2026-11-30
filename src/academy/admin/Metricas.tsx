@@ -42,7 +42,7 @@ function Cartao({ icone: Icone, valor, rotulo, detalhe }: { icone: typeof Clock;
   return (
     <div className="rounded-2xl p-4 md:p-5" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
       <Icone size={18} strokeWidth={1.75} style={{ color: T.accent }} />
-      <div className="font-bold text-[24px] md:text-[26px] leading-none mt-3" style={display}>{valor}</div>
+      <div className="font-bold text-[19px] sm:text-[24px] md:text-[26px] leading-tight mt-3" style={display}>{valor}</div>
       <div className="text-[13.5px] font-medium mt-1.5" style={{ color: T.ink2 }}>{rotulo}</div>
       <div className="text-[12px] mt-0.5" style={{ color: T.mute }}>{detalhe}</div>
     </div>
@@ -136,7 +136,7 @@ function Tela({ nome }: { nome: string }) {
             {/* Vendas */}
             <section>
               <h2 className={subtitulo} style={{ color: T.mute }}>Vendas</h2>
-              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-3 min-[1700px]:grid-cols-6 gap-3">
                 <Cartao icone={TrendingUp} valor={reais(d.faturamento)} rotulo="Faturamento" detalhe="pedidos pagos no período" />
                 <Cartao icone={ShoppingBag} valor={String(d.pedidos_pagos)} rotulo="Pedidos pagos" detalhe={d.gratuitos ? `+ ${d.gratuitos} grátis` : 'sem contar os grátis'} />
                 <Cartao icone={Receipt} valor={d.pedidos_pagos ? reais(d.faturamento / d.pedidos_pagos) : '—'} rotulo="Ticket médio" detalhe="faturamento ÷ pedidos" />

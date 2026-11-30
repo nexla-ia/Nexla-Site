@@ -240,7 +240,7 @@ export default function Explorar({ sessao }: { sessao: Session }) {
         <label className="relative block mb-8">
           <span className="sr-only">Buscar curso</span>
           <Search size={18} strokeWidth={1.75} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: T.mute }} />
-          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="O que você quer aprender? Busque pelo nome ou assunto"
+          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome ou assunto"
             className="acad-field w-full h-[52px] rounded-xl pl-12 pr-12 text-[15px]" />
           {busca && (
             <button type="button" onClick={() => setBusca('')} aria-label="Limpar busca"

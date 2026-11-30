@@ -261,7 +261,7 @@ function Tela({ nome }: { nome: string }) {
                 { v: pagos.length ? `${Math.round((comOferta / pagos.length) * 100)}%` : '—', l: 'levaram a oferta extra', d: `${comOferta} de ${pagos.length}` },
               ].map(k => (
                 <div key={k.l} className="rounded-2xl p-4 md:p-5" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
-                  <div className="font-bold text-[24px] leading-none" style={display}>{k.v}</div>
+                  <div className="font-bold text-[19px] sm:text-[24px] leading-tight" style={display}>{k.v}</div>
                   <div className="text-[13.5px] font-medium mt-1.5" style={{ color: T.ink2 }}>{k.l}</div>
                   <div className="text-[12px]" style={{ color: T.mute }}>{k.d}</div>
                 </div>

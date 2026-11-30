@@ -127,7 +127,7 @@ function Painel({ nome }: { nome: string }) {
               ].map(k => (
                 <div key={k.l} className="rounded-2xl p-4 md:p-5" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
                   <k.icone size={18} strokeWidth={1.75} style={{ color: T.accent }} />
-                  <div className="font-bold text-[28px] leading-none mt-3" style={display}>{k.v}</div>
+                  <div className="font-bold text-[24px] sm:text-[28px] leading-tight mt-3" style={display}>{k.v}</div>
                   <div className="text-[13.5px] font-medium mt-1" style={{ color: T.ink2 }}>{k.l}</div>
                   <div className="text-[12px]" style={{ color: T.mute }}>{k.d}</div>
                 </div>

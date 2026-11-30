@@ -85,20 +85,20 @@ function Tela({ nome, sessao }: { nome: string; sessao: Session }) {
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
         <TituloAdmin titulo="Comunidade" sub="O que os alunos estão falando em cada aula e o que acharam de cada curso." />
 
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6" style={{ borderBottom: `1px solid ${T.rule}` }}>
-          <div className="flex gap-1" role="tablist">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6" style={{ borderBottom: `1px solid ${T.rule}` }}>
+          <div className="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
             {[
-              { id: 'comentarios' as const, texto: `Comentários das aulas (${comentariosFiltrados.length})` },
-              { id: 'avaliacoes' as const,  texto: `Avaliações dos cursos (${avaliacoesFiltradas.length})` },
+              { id: 'comentarios' as const, texto: `Comentários das aulas (${comentariosFiltrados.length})`, curto: `Comentários (${comentariosFiltrados.length})` },
+              { id: 'avaliacoes' as const,  texto: `Avaliações dos cursos (${avaliacoesFiltradas.length})`, curto: `Avaliações (${avaliacoesFiltradas.length})` },
             ].map(a => (
               <button key={a.id} role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
-                className="px-4 h-11 text-[14.5px] font-semibold -mb-px"
+                className="shrink-0 whitespace-nowrap px-4 h-11 text-[14.5px] font-semibold"
                 style={{ color: aba === a.id ? T.accent : T.mute, borderBottom: `2px solid ${aba === a.id ? T.accent : 'transparent'}` }}>
-                {a.texto}
+                <span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.texto}</span>
               </button>
             ))}
           </div>
-          <div className="pb-3 md:w-72">
+          <div className="lg:pb-3 lg:w-72 order-first lg:order-none">
             <select className={inputCls} value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtrar por curso">
               <option value="">Todos os cursos</option>
               {cursos.map(c => <option key={c.id} value={c.id}>{c.titulo}</option>)}
