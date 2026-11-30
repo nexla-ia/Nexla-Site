@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Award, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock, Download, FileText, Lock, PanelLeft, PlayCircle, RectangleHorizontal, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Check, CheckCircle2, Loader2, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock, Download, FileText, Lock, PanelLeft, PlayCircle, RectangleHorizontal, Trophy, X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { T, LOGO, display, ease } from './ui';
 import { AppLayout, BarraProgresso, Carregando } from './AppLayout';
@@ -32,42 +32,138 @@ async function buscarSugestao(cursoAtual: string, uid: string): Promise<Sugestao
 }
 
 /* Materiais da aula (planilhas, PDFs): baixados por link temporário do Storage, só para quem pode assistir */
+type Arquivo = { id: string; nome: string; arquivo: string; tamanho: number | null };
+const TIPOS: { ext: string[]; nome: string; cor: string }[] = [
+  { ext: ['pdf'], nome: 'PDF', cor: '#DC2626' },
+  { ext: ['xls', 'xlsx', 'xlsm', 'csv', 'ods'], nome: 'Planilha', cor: '#15803D' },
+  { ext: ['doc', 'docx', 'odt', 'rtf', 'txt', 'md'], nome: 'Documento', cor: '#2563EB' },
+  { ext: ['ppt', 'pptx', 'odp', 'key'], nome: 'Apresentação', cor: '#C2410C' },
+  { ext: ['zip', 'rar', '7z'], nome: 'Arquivo compactado', cor: '#B45309' },
+  { ext: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'], nome: 'Imagem', cor: '#7C3AED' },
+  { ext: ['mp3', 'wav', 'm4a'], nome: 'Áudio', cor: '#0E7490' },
+  { ext: ['mp4', 'mov', 'webm'], nome: 'Vídeo', cor: '#BE185D' },
+];
+const tipoDe = (nome: string) => {
+  const ext = (nome.includes('.') ? nome.split('.').pop() ?? '' : '').toLowerCase();
+  const t = TIPOS.find(x => x.ext.includes(ext));
+  return { ext: (ext || 'arq').slice(0, 4).toUpperCase(), nome: t?.nome ?? (ext ? ext.toUpperCase() : 'Arquivo'), cor: t?.cor ?? '#4F46E5' };
+};
+const tamanhoTxt = (b: number | null) => !b ? '' : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+// Nome sem a extensão (o tipo já aparece no ícone e embaixo)
+const semExtensao = (nome: string) => nome.replace(/\.[a-z0-9]{1,5}$/i, '');
+
+/* Baixa sem sair da página: o link assinado já manda o arquivo como download */
+async function baixarArquivo(m: Arquivo) {
+  const { data } = await supabase.storage.from('academy-materiais').createSignedUrl(m.arquivo, 120, { download: m.nome });
+  if (!data?.signedUrl) return false;
+  const a = document.createElement('a');
+  a.href = data.signedUrl; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  return true;
+}
+
 function MateriaisAula({ aulaId, destaque = false, vazio }: { aulaId: string; destaque?: boolean; vazio?: React.ReactNode }) {
-  const [lista, setLista] = useState<{ id: string; nome: string; arquivo: string }[] | null>(null);
-  const [baixando, setBaixando] = useState('');
+  const [lista, setLista] = useState<Arquivo[] | null>(null);
+  const [baixando, setBaixando] = useState<Set<string>>(new Set());
+  const [baixados, setBaixados] = useState<Set<string>>(new Set());
+  const [erro, setErro] = useState('');
   useEffect(() => {
-    setLista(null);
-    supabase.from('academy_lesson_materials').select('id, nome, arquivo').eq('lesson_id', aulaId).order('criado_em')
-      .then(({ data }) => setLista((data ?? []) as { id: string; nome: string; arquivo: string }[]));
+    setLista(null); setBaixados(new Set()); setErro('');
+    supabase.from('academy_lesson_materials').select('id, nome, arquivo, tamanho').eq('lesson_id', aulaId).order('criado_em')
+      .then(({ data }) => setLista((data ?? []) as Arquivo[]));
   }, [aulaId]);
   if (!lista) return null;
   if (!lista.length) return <>{vazio ?? null}</>;
 
-  const baixar = async (m: { id: string; nome: string; arquivo: string }) => {
-    setBaixando(m.id);
-    const { data } = await supabase.storage.from('academy-materiais').createSignedUrl(m.arquivo, 120, { download: m.nome });
-    setBaixando('');
-    if (data?.signedUrl) window.location.href = data.signedUrl;
+  const marcar = (set: typeof setBaixando, id: string, on: boolean) =>
+    set(s => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  const baixar = async (m: Arquivo) => {
+    if (baixando.has(m.id)) return;
+    setErro('');
+    marcar(setBaixando, m.id, true);
+    const ok = await baixarArquivo(m);
+    marcar(setBaixando, m.id, false);
+    if (ok) marcar(setBaixados, m.id, true);
+    else setErro('Não foi possível baixar agora. Tente de novo.');
+  };
+  // Um de cada vez, com uma pausa: o navegador pode pedir para permitir vários downloads
+  const baixarTodos = async () => {
+    for (const m of lista) {
+      await baixar(m);
+      await new Promise(r => setTimeout(r, 700));
+    }
+  };
+  const total = lista.reduce((s, m) => s + (m.tamanho ?? 0), 0);
+  const todosBaixando = lista.some(m => baixando.has(m.id));
+
+  const item = (m: Arquivo) => {
+    const t = tipoDe(m.nome);
+    const carregando = baixando.has(m.id);
+    const feito = baixados.has(m.id);
+    const meta = [t.nome, tamanhoTxt(m.tamanho)].filter(Boolean).join(' · ');
+    return (
+      <li key={m.id} className="min-w-0">
+        <button onClick={() => baixar(m)} disabled={carregando} title={`Baixar ${m.nome}`}
+          className={`group w-full flex items-center gap-3.5 text-left transition-colors hover:bg-[var(--a-soft2)] disabled:cursor-wait ${destaque ? 'rounded-xl px-3.5 py-3' : 'rounded-xl px-3 py-2.5'}`}
+          style={destaque ? undefined : { background: T.card, border: `1px solid ${T.rule}` }}>
+          <span className={`shrink-0 rounded-lg flex items-center justify-center font-bold text-white tracking-wide ${destaque ? 'w-11 h-12 text-[11px]' : 'w-9 h-10 text-[9.5px]'}`}
+            style={{ background: t.cor }} aria-hidden>
+            {t.ext}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className={`block font-semibold truncate ${destaque ? 'text-[15px]' : 'text-[14px]'}`} style={{ color: T.ink }}>{semExtensao(m.nome)}</span>
+            <span className="block text-[12.5px] mt-0.5" style={{ color: T.mute }}>{meta}</span>
+          </span>
+          {destaque ? (
+            <span className="shrink-0 inline-flex items-center gap-1.5 h-10 px-3.5 sm:px-4 rounded-[10px] text-[13.5px] font-semibold transition-colors"
+              style={feito
+                ? { color: 'var(--a-green)', border: '1px solid rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.08)' }
+                : { color: T.accent, border: '1px solid rgba(79,70,229,0.35)' }}>
+              {carregando ? <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+                : feito ? <Check size={16} strokeWidth={2.25} /> : <Download size={16} strokeWidth={2} />}
+              <span className="hidden sm:inline">{carregando ? 'Preparando' : feito ? 'Baixado' : 'Baixar'}</span>
+            </span>
+          ) : (
+            <span className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center" style={{ color: feito ? 'var(--a-green)' : T.accent }}>
+              {carregando ? <Loader2 size={16} strokeWidth={2} className="animate-spin" /> : feito ? <Check size={17} strokeWidth={2.25} /> : <Download size={17} strokeWidth={2} />}
+            </span>
+          )}
+        </button>
+      </li>
+    );
   };
 
+  if (!destaque) {
+    return (
+      <div className="mt-6">
+        <p className="text-[13px] font-semibold mb-2.5" style={{ color: T.ink2 }}>Materiais da aula</p>
+        <ul className="grid sm:grid-cols-2 gap-2.5">{lista.map(item)}</ul>
+        {erro && <p className="mt-2 text-[13.5px]" style={{ color: 'var(--a-red)' }}>{erro}</p>}
+      </div>
+    );
+  }
+
   return (
-    <div className={destaque ? '' : 'mt-6'}>
-      {destaque
-        ? <h2 className="font-bold text-[17px] mb-3" style={display}>{plural(lista.length, 'arquivo para baixar', 'arquivos para baixar')}</h2>
-        : <p className="text-[13px] font-semibold mb-2.5" style={{ color: T.ink2 }}>Materiais da aula</p>}
-      <ul className={destaque ? 'grid gap-2.5' : 'grid sm:grid-cols-2 gap-2.5'}>
-        {lista.map(m => (
-          <li key={m.id} className="min-w-0">
-            <button onClick={() => baixar(m)} disabled={baixando === m.id}
-              className="w-full flex items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-slate-50 disabled:opacity-60"
-              style={{ background: T.card, border: `1px solid ${T.rule}` }}>
-              <FileText size={18} strokeWidth={1.75} style={{ color: T.accent }} />
-              <span className="flex-1 min-w-0 text-[14px] truncate" style={{ color: T.ink }}>{m.nome}</span>
-              <Download size={16} strokeWidth={1.75} style={{ color: T.mute }} />
-            </button>
-          </li>
-        ))}
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+        <div>
+          <h2 className="font-bold text-[18px] leading-tight" style={display}>Materiais para baixar</h2>
+          <p className="text-[13px] mt-1" style={{ color: T.mute }}>
+            {plural(lista.length, 'arquivo', 'arquivos')}{total > 0 && ` · ${tamanhoTxt(total)}`} · ficam disponíveis sempre que você voltar
+          </p>
+        </div>
+        {lista.length > 1 && (
+          <button onClick={baixarTodos} disabled={todosBaixando}
+            className="acad-btn inline-flex items-center gap-2 h-10 px-4 rounded-[10px] text-[13.5px] font-semibold text-white disabled:opacity-70 disabled:cursor-wait">
+            {todosBaixando ? <Loader2 size={16} strokeWidth={2} className="animate-spin" /> : <Download size={16} strokeWidth={2} />}
+            Baixar todos
+          </button>
+        )}
+      </div>
+      <ul className="-mx-3.5 divide-y divide-[var(--a-rule)]">
+        {lista.map(item)}
       </ul>
+      {erro && <p className="mt-2 text-[13.5px]" style={{ color: 'var(--a-red)' }}>{erro}</p>}
     </div>
   );
 }
@@ -455,7 +551,7 @@ export default function Curso({ sessao, slug }: { sessao: Session; slug: string 
             <div className={`mx-auto ${teatro ? '' : 'mt-5'}`} style={teatro ? { maxWidth: 'calc((100vh - 13.5rem) * 16 / 9)' } : undefined}>
               {material ? (
                 <div className="rounded-xl p-5 sm:p-6" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
-                  {aula.descricao && <p className="text-[15px] leading-relaxed mb-5" style={{ color: T.ink2 }}>{aula.descricao}</p>}
+                  {aula.descricao && <p className="text-[15px] leading-relaxed pb-5 mb-5" style={{ color: T.ink2, borderBottom: `1px solid ${T.rule}` }}>{aula.descricao}</p>}
                   <MateriaisAula aulaId={aula.id} destaque
                     vazio={!aula.descricao && <p className="text-[14.5px]" style={{ color: T.mute }}>O conteúdo desta aula ainda não foi publicado.</p>} />
                 </div>
