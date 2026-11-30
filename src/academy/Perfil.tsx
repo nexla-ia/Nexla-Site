@@ -161,7 +161,7 @@ function Acesso({ sessao, soGoogle }: { sessao: Session; soGoogle: boolean }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-semibold" style={{ color: T.ink }}>
                       {a.descricao || 'Navegador'}
-                      {a.id === atual && <span className="font-medium" style={{ color: T.accent }}> · Este aparelho</span>}
+                      {a.id === atual && <span className="font-medium whitespace-nowrap" style={{ color: T.accent }}> · Este aparelho</span>}
                     </p>
                     <p className="text-[13px]" style={{ color: T.mute }}>{detalhes}</p>
                     {a.ip && <p className="sm:hidden text-[12.5px] tabular-nums break-all" style={{ color: T.mute }}>IP {a.ip}</p>}
@@ -180,14 +180,6 @@ function Acesso({ sessao, soGoogle }: { sessao: Session; soGoogle: boolean }) {
         {acessos !== null && !acessos.length && (
           <p className="mt-2 text-[13px]" style={{ color: T.mute }}>Os próximos acessos à sua conta vão aparecer aqui.</p>
         )}
-      </div>
-
-      <div className="flex items-center gap-3 rounded-xl px-4 py-3.5" style={{ border: `1px solid ${T.rule}` }}>
-        <Lock size={18} strokeWidth={1.75} className="shrink-0" style={{ color: T.mute }} />
-        <div className="min-w-0">
-          <p className="text-[14px] font-semibold" style={{ color: T.ink }}>Forma de entrar</p>
-          <p className="text-[13px]" style={{ color: T.mute }}>{formaDeEntrar(sessao)}</p>
-        </div>
       </div>
 
       <div className="pt-5" style={{ borderTop: `1px solid ${T.rule}` }}>
@@ -457,19 +449,21 @@ export default function Perfil({ sessao }: { sessao: Session }) {
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
         <TituloPagina titulo="Meu perfil" sub="Seus dados, a segurança da conta e as suas preferências." />
 
-        <section className="rounded-2xl p-6 md:p-8 flex items-center gap-4 md:gap-5 mb-6 lg:mb-8" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
-            <Avatar grande foto={fotoDaConta(sessao)} nome={nomeSalvo} email={sessao.user.email ?? ''} fundo={`linear-gradient(135deg, ${T.accent}, ${T.violet})`} />
-            <div className="min-w-0">
-              <p className="font-bold text-[20px] truncate" style={display}>{nomeSalvo || sessao.user.email}</p>
-              <p className="text-[13.5px] mt-0.5 truncate" style={{ color: T.mute }}>{sessao.user.email}</p>
-              <p className="text-[13px] mt-1" style={{ color: T.mute }}>Aluno desde {desde}</p>
+        <div className="lg:grid lg:grid-cols-[14rem_1fr] xl:grid-cols-[16rem_1fr] lg:gap-6 xl:gap-8 lg:items-start">
+          {/* Computador: um cartão na lateral (quem é + categorias), fixo ao rolar.
+              Celular e tablet: quem é em cima e as categorias em abas que rolam de lado. */}
+          <aside className="mb-6 lg:mb-0 lg:sticky lg:top-6 lg:rounded-2xl lg:p-2 lg:bg-[var(--a-card)] lg:border lg:border-[var(--a-rule)]">
+            <div className="flex lg:flex-col items-center lg:items-start gap-4 lg:gap-3 rounded-2xl lg:rounded-none p-5 lg:px-3 lg:pt-4 lg:pb-5 mb-5 lg:mb-2 bg-[var(--a-card)] border border-[var(--a-rule)] lg:border-0 lg:border-b">
+              <Avatar grande foto={fotoDaConta(sessao)} nome={nomeSalvo} email={sessao.user.email ?? ''} fundo={`linear-gradient(135deg, ${T.accent}, ${T.violet})`} />
+              <div className="min-w-0 w-full">
+                <p className="font-bold text-[18px] leading-snug truncate lg:whitespace-normal lg:break-words" style={display}>{nomeSalvo || sessao.user.email}</p>
+                <p className="text-[13px] mt-0.5 truncate" title={sessao.user.email} style={{ color: T.mute }}>{sessao.user.email}</p>
+                <p className="text-[12.5px] mt-1" style={{ color: T.mute }}>Aluno desde {desde}</p>
+              </div>
             </div>
-          </section>
 
-        <div className="lg:grid lg:grid-cols-[13.5rem_1fr] lg:gap-8 lg:items-start">
-          {/* Celular e tablet: abas que rolam de lado · Computador: menu na lateral, fixo ao rolar */}
           <div role="tablist" aria-label="Categorias do perfil"
-            className="flex lg:flex-col gap-1 mb-6 lg:mb-0 lg:sticky lg:top-6 overflow-x-auto overflow-y-hidden lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shadow-[inset_0_-1px_0_var(--a-rule)] lg:shadow-none">
+            className="flex lg:flex-col gap-1 overflow-x-auto overflow-y-hidden lg:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shadow-[inset_0_-1px_0_var(--a-rule)] lg:shadow-none">
             {CATEGORIAS.map(c => {
               const ativa = aba === c.id;
               return (
@@ -481,6 +475,7 @@ export default function Perfil({ sessao }: { sessao: Session }) {
               );
             })}
           </div>
+          </aside>
 
           <motion.div key={aba} role="tabpanel" className="space-y-5 min-w-0"
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease }}>
@@ -523,9 +518,13 @@ export default function Perfil({ sessao }: { sessao: Session }) {
           </>}
 
           {aba === 'seguranca' && <>
+          <Secao titulo="Acessos à conta" sub="Veja quando e de onde entraram na sua conta. Ela fica conectada em um aparelho por vez: ao entrar em outro, o anterior é desconectado.">
+            <Acesso sessao={sessao} soGoogle={soGoogle} />
+          </Secao>
+
           <Secao id="senha" titulo="Senha" sub={soGoogle
             ? 'Você entra pelo Google. Se quiser, defina uma senha para também entrar com e-mail e senha.'
-            : 'Use pelo menos 8 caracteres, misturando letras e números.'}>
+            : `Você entra com ${formaDeEntrar(sessao) === 'E-mail e senha' ? 'e-mail e senha' : 'o Google ou com e-mail e senha'}. Para trocar, use pelo menos 8 caracteres, misturando letras e números.`}>
             <form onSubmit={trocarSenha} noValidate className="space-y-5 max-w-xl">
               <Campo label="Nova senha" icon={Lock}>
                 <input type={verSenha ? 'text' : 'password'} className={`${campoCls} pr-12`} value={senha}
@@ -544,10 +543,6 @@ export default function Perfil({ sessao }: { sessao: Session }) {
                 {trocando ? 'Salvando…' : soGoogle ? 'Definir senha' : 'Alterar senha'}
               </button>
             </form>
-          </Secao>
-
-          <Secao titulo="Acessos à conta" sub="Veja quando e de onde entraram na sua conta. Ela fica conectada em um aparelho por vez: ao entrar em outro, o anterior é desconectado.">
-            <Acesso sessao={sessao} soGoogle={soGoogle} />
           </Secao>
           </>}
 
