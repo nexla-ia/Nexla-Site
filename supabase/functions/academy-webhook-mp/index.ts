@@ -8,10 +8,16 @@
 //   recusado / cancelado  → pedido "recusado" / "cancelado"
 // Idempotente: o mesmo aviso recebido várias vezes não duplica nada (só age quando o status muda).
 //
+// Conferência pelo site: POST { "pedido": "<id do pedido>" } procura no Mercado Pago os pagamentos desse
+// pedido (external_reference) e aplica o mesmo processo. A página do pedido e a tela de Vendas chamam isso,
+// então a venda se acerta mesmo que o aviso do Mercado Pago se perca.
+//
 // Publicar SEM verificação de JWT (o Mercado Pago não manda login):
 //   npx supabase functions deploy academy-webhook-mp --no-verify-jwt
 // Segredos: MP_ACCESS_TOKEN (obrigatório) e MP_WEBHOOK_SECRET (opcional: assinatura secreta do webhook,
-// em Suas integrações → Webhooks; se definido, avisos sem assinatura válida são recusados).
+// em Suas integrações → Webhooks). A assinatura só é conferida para o log: um aviso com assinatura
+// diferente NÃO é recusado, porque o pagamento é sempre buscado direto no Mercado Pago com o nosso
+// token (o corpo do aviso nunca é usado). Recusar fez a 1ª venda real não ser liberada (dez/2026).
 // Meta (opcional): META_CAPI_TOKEN liga o envio da compra à API de Conversões do Pixel;
 // META_PIXEL_ID troca o Pixel padrão; META_TEST_EVENT_CODE manda para "Testar eventos" do Gerenciador.
 // ═══════════════════════════════════════════════════════════════════
@@ -100,33 +106,21 @@ async function assinaturaValida(req: Request, dataId: string, segredo: string) {
   return hex === partes.v1;
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('ok');
-  const url = new URL(req.url);
-  let corpo: { type?: string; topic?: string; data?: { id?: string | number } } = {};
-  try { corpo = await req.json(); } catch { /* alguns avisos vêm só na URL */ }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const mpGet = (caminho: string) => fetch(`https://api.mercadopago.com${caminho}`, {
+  headers: { Authorization: `Bearer ${Deno.env.get('MP_ACCESS_TOKEN')}` },
+});
+const clienteAdmin = () =>
+  createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
-  const tipo = corpo.type ?? corpo.topic ?? url.searchParams.get('type') ?? url.searchParams.get('topic');
-  const pagamentoId = String(corpo.data?.id ?? url.searchParams.get('data.id') ?? url.searchParams.get('id') ?? '');
-  if (tipo !== 'payment' || !pagamentoId) return new Response('ignorado');
-
-  const segredo = Deno.env.get('MP_WEBHOOK_SECRET');
-  if (segredo && !(await assinaturaValida(req, pagamentoId, segredo))) return new Response('assinatura inválida', { status: 401 });
-
-  // Consulta o pagamento direto no Mercado Pago
-  const resp = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(pagamentoId)}`, {
-    headers: { Authorization: `Bearer ${Deno.env.get('MP_ACCESS_TOKEN')}` },
-  });
-  if (resp.status === 404) return new Response('pagamento não encontrado');
-  if (!resp.ok) return new Response('erro ao consultar', { status: 502 }); // o Mercado Pago tenta de novo
-  const pagamento = await resp.json();
-
+/* Aplica no pedido o que o Mercado Pago diz do pagamento (pagamento vindo SEMPRE da API do Mercado Pago) */
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function aplicarPagamento(admin: any, pagamento: any): Promise<string> {
   const pedidoId = pagamento.external_reference as string | undefined;
-  if (!pedidoId) return new Response('sem pedido');
-
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  if (!pedidoId || !UUID.test(pedidoId)) return 'sem pedido';
   const { data: pedido } = await admin.from('academy_orders').select('*').eq('id', pedidoId).maybeSingle();
-  if (!pedido) return new Response('pedido não encontrado');
+  if (!pedido) return 'pedido não encontrado';
 
   const novo = STATUS[pagamento.status as string] ?? 'pendente';
   const agora = new Date().toISOString();
@@ -137,7 +131,7 @@ Deno.serve(async (req) => {
     if (Number(pagamento.transaction_amount) + 0.01 < Number(pedido.total)) {
       console.error('Valor pago menor que o pedido', pedidoId, pagamento.transaction_amount, pedido.total);
       await admin.from('academy_orders').update({ ...base }).eq('id', pedidoId);
-      return new Response('valor divergente');
+      return 'valor divergente';
     }
     await admin.from('academy_orders').update({ ...base, status: 'pago', pago_em: pagamento.date_approved ?? agora }).eq('id', pedidoId);
     await admin.from('academy_enrollments').upsert(
@@ -145,14 +139,83 @@ Deno.serve(async (req) => {
       { onConflict: 'user_id,course_id' },
     );
     if (pedido.cupom) await admin.rpc('academy_cupom_usar', { p_codigo: pedido.cupom });
+    console.log('Pedido pago e curso liberado', pedidoId, pagamento.id);
     await compraNoMeta(admin, pedido, Number(pedido.total)); // venda para o Pixel (API de Conversões)
+    return 'pago';
   } else if (novo === 'reembolsado' && pedido.status !== 'reembolsado') {
     await admin.from('academy_orders').update({ ...base, status: 'reembolsado' }).eq('id', pedidoId);
     await admin.from('academy_enrollments').update({ ativo: false }).eq('user_id', pedido.user_id).eq('course_id', pedido.course_id).eq('order_id', pedidoId);
+    return 'reembolsado';
   } else if ((novo === 'recusado' || novo === 'cancelado') && pedido.status === 'pendente') {
     await admin.from('academy_orders').update({ ...base, status: novo }).eq('id', pedidoId);
-  } else {
-    await admin.from('academy_orders').update(base).eq('id', pedidoId); // pendente (Pix/boleto aguardando) ou aviso repetido
+    return novo;
+  } else if (pedido.status === 'pendente' || pedido.status === 'cancelado') {
+    // Pix/boleto gerado e aguardando, ou aviso repetido: guarda a forma de pagamento
+    await admin.from('academy_orders').update(base).eq('id', pedidoId);
   }
-  return new Response('ok');
+  return 'ok';
+}
+
+/* Conferência pelo site: procura no Mercado Pago os pagamentos do pedido e aplica o melhor
+   (aprovado > reembolsado > o mais recente). Só para pedidos que ainda não estão pagos. */
+async function conferirPedido(pedidoId: string) {
+  if (!UUID.test(pedidoId)) return new Response(JSON.stringify({ status: 'invalido' }), { status: 400 });
+  const admin = clienteAdmin();
+  const { data: pedido } = await admin.from('academy_orders').select('status, total').eq('id', pedidoId).maybeSingle();
+  if (!pedido) return Response.json({ status: 'nao_encontrado' });
+  if (pedido.status === 'pago' || pedido.status === 'reembolsado' || !(Number(pedido.total) > 0)) return Response.json({ status: pedido.status });
+  const resp = await mpGet(`/v1/payments/search?external_reference=${encodeURIComponent(pedidoId)}&sort=date_created&criteria=desc&limit=20`);
+  if (!resp.ok) {
+    console.error('Conferência: Mercado Pago não respondeu', pedidoId, resp.status);
+    return Response.json({ status: pedido.status });
+  }
+  // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lista = (((await resp.json()) as any).results ?? []) as any[];
+  const escolhido = lista.find(p => p.status === 'approved')
+    ?? lista.find(p => p.status === 'refunded' || p.status === 'charged_back')
+    ?? lista[0];
+  if (!escolhido) return Response.json({ status: pedido.status });
+  const resultado = await aplicarPagamento(admin, escolhido);
+  return Response.json({ status: resultado === 'pago' ? 'pago' : pedido.status });
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-dispositivo',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return new Response('ok');
+  const url = new URL(req.url);
+  let corpo: { type?: string; topic?: string; data?: { id?: string | number }; pedido?: string } = {};
+  try { corpo = await req.json(); } catch { /* alguns avisos vêm só na URL */ }
+
+  // Conferência pedida pelo site (página do pedido / Vendas)
+  if (typeof corpo.pedido === 'string') {
+    const r = await conferirPedido(corpo.pedido);
+    const h = new Headers(r.headers);
+    Object.entries(CORS).forEach(([k, v]) => h.set(k, v));
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+
+  const tipo = corpo.type ?? corpo.topic ?? url.searchParams.get('type') ?? url.searchParams.get('topic');
+  const pagamentoId = String(corpo.data?.id ?? url.searchParams.get('data.id') ?? url.searchParams.get('id') ?? '');
+  if (tipo !== 'payment' || !pagamentoId) return new Response('ignorado');
+
+  // Assinatura: só registra no log quando não confere (ver o cabeçalho deste arquivo)
+  const segredo = Deno.env.get('MP_WEBHOOK_SECRET');
+  if (segredo && !(await assinaturaValida(req, pagamentoId, segredo).catch(() => false))) {
+    console.warn('Aviso do Mercado Pago com assinatura que não confere (seguindo, pois o pagamento é consultado na API)', pagamentoId);
+  }
+
+  // Consulta o pagamento direto no Mercado Pago
+  if (!/^\d{1,20}$/.test(pagamentoId)) return new Response('ignorado');
+  const resp = await mpGet(`/v1/payments/${encodeURIComponent(pagamentoId)}`);
+  if (resp.status === 404) return new Response('pagamento não encontrado');
+  if (!resp.ok) return new Response('erro ao consultar', { status: 502 }); // o Mercado Pago tenta de novo
+  const pagamento = await resp.json();
+  return new Response(await aplicarPagamento(clienteAdmin(), pagamento));
 });

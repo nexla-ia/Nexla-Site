@@ -202,11 +202,23 @@ export function RetornoCompra({ sessao, id }: { sessao: Session; id: string }) {
   useEffect(() => {
     let vivo = true;
     let tentativas = 0;
+    const ler = () => supabase.from('academy_orders').select('status, total, forma_pagamento, criado_em, academy_courses(slug, titulo)')
+      .eq('id', id).eq('user_id', sessao.user.id).maybeSingle();
     const buscar = async () => {
-      const { data } = await supabase.from('academy_orders').select('status, total, forma_pagamento, criado_em, academy_courses(slug, titulo)')
-        .eq('id', id).eq('user_id', sessao.user.id).maybeSingle();
+      const { data } = await ler();
       if (!vivo) return;
       setPedido(data ? (data as unknown as Pedido) : 'nao');
+      // Ainda não pago: pergunta direto ao Mercado Pago (a cada 10 s), sem depender só do aviso automático.
+      // Vale também para pedido expirado/cancelado: o Pix pode ter sido pago depois do prazo do link.
+      if (data && data.status !== 'pago' && data.status !== 'reembolsado' && Number(data.total) > 0 && tentativas % 2 === 0) {
+        const r = await supabase.functions.invoke('academy-webhook-mp', { body: { pedido: id } }).then(x => x.data?.status, () => null);
+        if (!vivo) return;
+        if (r === 'pago') {
+          const novo = await ler();
+          if (vivo && novo.data) setPedido(novo.data as unknown as Pedido);
+          return;
+        }
+      }
       // Enquanto o Mercado Pago não confirma (Pix leva alguns segundos), confere de novo
       if (data?.status === 'pendente' && !pedidoExpirado(data) && tentativas++ < 60) setTimeout(buscar, 5000);
     };

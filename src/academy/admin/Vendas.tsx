@@ -205,6 +205,25 @@ function Tela({ nome }: { nome: string }) {
     setNomes(new Map((pf.data ?? []).map(x => [x.id as string, (x.nome as string) || 'Aluno'])));
     setAtualizado(new Date());
   }, []);
+  // Ao abrir: pergunta ao Mercado Pago pelos pedidos dos últimos 5 dias que ainda não estão pagos
+  // (rede de segurança caso o aviso automático do Mercado Pago se perca). Se algum foi pago, ele vira "Pago"
+  // e o curso é liberado na hora.
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const desde = new Date(Date.now() - 5 * 86_400_000).toISOString();
+      const { data } = await supabase.from('academy_orders').select('id')
+        .in('status', ['pendente', 'cancelado']).gt('total', 0).gte('criado_em', desde)
+        .order('criado_em', { ascending: false }).limit(15);
+      const ids = (data ?? []).map(x => x.id as string);
+      if (!ids.length) return;
+      const r = await Promise.all(ids.map(pedido =>
+        supabase.functions.invoke('academy-webhook-mp', { body: { pedido } }).then(x => x.data?.status, () => null)));
+      if (vivo && r.includes('pago')) carregar();
+    })();
+    return () => { vivo = false; };
+  }, [carregar]);
+
   // Atualiza sozinho: a cada 10 s com a aba aberta e na hora em que você volta para ela
   useEffect(() => {
     carregar();
