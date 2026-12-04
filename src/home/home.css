@@ -1,0 +1,114 @@
+/* ─── Home nexla.com.br · identidade atual da marca ─────────────────
+   Este arquivo só é importado pela home (src/App.tsx). A Academy, a /5x2 e a /tasabendo
+   usam o index.css e o tailwind.config, que continuam como estavam. */
+
+html, body { background: #0B0B16; color: #FFFFFF; scrollbar-color: rgba(47,255,252,0.45) #0B0B16; }
+::-webkit-scrollbar-track { background: #0B0B16; }
+::-webkit-scrollbar-thumb { background: rgba(47,255,252,0.35); border: 2px solid #0B0B16; }
+::selection { background: rgba(47,255,252,0.3); color: #FFFFFF; }
+
+.nx {
+  --nx-bg: #0B0B16;
+  --nx-bg2: #11111F;
+  --nx-cyan: #2FFFFC;
+  --nx-ink: #FFFFFF;
+  --nx-ink2: #B4B4CC;
+  --nx-mute: #8A8AA6;
+  --nx-rule: rgba(255,255,255,0.09);
+  background: var(--nx-bg);
+  color: var(--nx-ink);
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+}
+/* Componentes antigos (demo, depoimentos) usam font-display / font-mono do Tailwind: na home, as fontes da marca */
+.nx .font-display, .nx .f-titulo { font-family: 'Josefin Sans', sans-serif; }
+.nx .font-mono, .nx .f-mono { font-family: 'JetBrains Mono', monospace; }
+.nx .f-texto { font-family: 'Instrument Sans', system-ui, sans-serif; }
+
+.nx a:focus-visible, .nx button:focus-visible, .nx input:focus-visible, .nx video:focus-visible {
+  outline: 2px solid var(--nx-cyan); outline-offset: 3px;
+}
+
+/* Só as laterais: o espaço de cima e de baixo vem das classes de cada seção (pt-*, py-*) */
+.nx-wrap { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: 20px; padding-right: 20px; box-sizing: border-box; }
+@media (min-width: 640px) { .nx-wrap { padding-left: 32px; padding-right: 32px; } }
+
+/* Rótulo "01 · Soluções" */
+.nx-k {
+  font: 700 12px 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--nx-cyan); margin-bottom: 18px; display: flex; align-items: center; gap: 10px;
+}
+.nx-h2 { font: 700 clamp(34px, 5vw, 52px)/1.06 'Josefin Sans', sans-serif; margin: 0; letter-spacing: -.02em; color: #fff; }
+.nx-lead { font: 400 clamp(16px, 1.6vw, 18px)/1.6 'Instrument Sans', sans-serif; color: var(--nx-ink2); margin-top: 18px; max-width: 620px; }
+
+/* Cartão de vidro escuro */
+.nx-card {
+  background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
+  border: 1px solid var(--nx-rule); border-radius: 22px;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s, box-shadow .35s;
+}
+.nx-card:hover { transform: translateY(-5px); border-color: rgba(47,255,252,.45); box-shadow: 0 24px 60px -20px rgba(47,255,252,.25); }
+
+/* Botões em pílula */
+.nx-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 26px;
+  border-radius: 999px; font: 700 16px 'Instrument Sans', sans-serif; box-sizing: border-box; text-decoration: none;
+  transition: box-shadow .3s, transform .3s, background-color .3s, border-color .3s; cursor: pointer;
+}
+.nx-btn:hover { transform: translateY(-2px); }
+.nx-btn-1 { background: var(--nx-cyan); color: #11111F; border: 0; }
+.nx-btn-1:hover { box-shadow: 0 0 0 6px rgba(47,255,252,.15), 0 12px 40px rgba(47,255,252,.35); color: #11111F; }
+.nx-btn-2 { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.22); }
+.nx-btn-2:hover { border-color: rgba(47,255,252,.6); box-shadow: 0 0 0 6px rgba(47,255,252,.08); color: #fff; }
+
+.nx-link { color: var(--nx-cyan); font: 600 15px 'Instrument Sans', sans-serif; text-decoration: none; }
+.nx-link:hover { color: #9FFFFE; }
+
+/* Fundo do topo: grade de circuito com máscara radial + brilhos que se movem devagar */
+.nx-grade {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(47,255,252,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(47,255,252,.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+@keyframes nx-drift { from { transform: translate(0, 0); } to { transform: translate(-80px, 60px); } }
+.nx-brilho { position: absolute; border-radius: 50%; filter: blur(90px); animation: nx-drift 16s ease-in-out infinite alternate; pointer-events: none; }
+
+.nx-gradiente-texto { background: linear-gradient(90deg, #2FFFFC, #8AFFFD); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Faixa que corre */
+@keyframes nx-marquee { to { transform: translateX(-50%); } }
+.nx-marquee { display: flex; gap: 48px; width: max-content; animation: nx-marquee 40s linear infinite; }
+
+/* Conversa do topo (HeroChat) */
+@keyframes nx-pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.nx-balao { max-width: 84%; padding: 11px 15px; font: 400 14.5px/1.45 'Instrument Sans', sans-serif; color: #E9EDEF; animation: nx-pop .45s cubic-bezier(.2,.8,.2,1) both; white-space: pre-line; }
+.nx-balao-in { align-self: flex-start; background: #202C33; border-radius: 16px 16px 16px 4px; }
+.nx-balao-out { align-self: flex-end; background: #005C4B; border-radius: 16px 16px 4px 16px; }
+@keyframes nx-dot { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
+.nx-ponto { width: 7px; height: 7px; border-radius: 50%; background: #9FD6CB; animation: nx-dot 1.2s infinite; }
+.nx-aba {
+  min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: transparent;
+  color: #D2D2E2; font: 600 14px 'Instrument Sans', sans-serif; cursor: pointer; transition: background-color .25s, color .25s, border-color .25s;
+}
+.nx-aba:hover { border-color: rgba(47,255,252,.5); }
+.nx-aba[aria-selected="true"] { background: var(--nx-cyan); color: #11111F; border-color: var(--nx-cyan); }
+
+/* Sliders da calculadora */
+.nx-range { width: 100%; accent-color: var(--nx-cyan); height: 32px; cursor: pointer; }
+
+/* Número vazado (só contorno) */
+.nx-vazado { font: 700 56px/1 'Josefin Sans', sans-serif; color: transparent; -webkit-text-stroke: 1.5px var(--nx-cyan); }
+
+/* Acordeão */
+.nx-faq {
+  width: 100%; text-align: left; background: none; border: 0; color: #fff; font: 600 clamp(16px, 2vw, 19px)/1.35 'Instrument Sans', sans-serif;
+  padding: 24px 0; display: flex; justify-content: space-between; align-items: center; gap: 20px; cursor: pointer; min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-brilho, .nx-marquee, .nx-ponto { animation: none !important; }
+  .nx-balao { animation: none; }
+  .nx-card, .nx-btn { transition: none; }
+  .nx-card:hover, .nx-btn:hover { transform: none; }
+}
