@@ -39,6 +39,12 @@ export function evento(nome: string, dados?: Record<string, unknown>, eventId?: 
   chamar('track', nome, dados ?? {}, eventId ? { eventID: eventId } : undefined);
 }
 
+/* Evento próprio (ex.: CliqueCurso na home pública) */
+export function eventoCustom(nome: string, dados?: Record<string, unknown>) {
+  if (!iniciado) return;
+  chamar('trackCustom', nome, dados ?? {});
+}
+
 /* Cookies do Pixel (vão junto no pedido para a API de Conversões ligar a compra ao anúncio) */
 export function cookiesMeta() {
   const ler = (n: string) => document.cookie.split('; ').find(c => c.startsWith(`${n}=`))?.split('=').slice(1).join('=');

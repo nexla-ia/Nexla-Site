@@ -1,0 +1,96 @@
+/* ─── Home pública da Academy (/academy/ para visitante) · identidade atual da marca ───
+   Tudo preso em .ah: o resto da Academy (painel, aulas, admin) segue com o tema dela. */
+
+.ah {
+  --ah-bg: #0B0B16; --ah-bg2: #11111F; --ah-cyan: #2FFFFC;
+  --ah-ink2: #B4B4CC; --ah-mute: #8A8AA6; --ah-rule: rgba(255,255,255,.09);
+  background: var(--ah-bg); color: #fff; font-family: 'Instrument Sans', system-ui, sans-serif;
+  min-height: 100vh; overflow-x: clip;
+}
+.ah a { color: inherit; text-decoration: none; }
+.ah a:focus-visible, .ah button:focus-visible { outline: 2px solid var(--ah-cyan); outline-offset: 3px; }
+.ah section[id] { scroll-margin-top: 76px; }
+.ah .t { font-family: 'Josefin Sans', sans-serif; }
+.ah .m { font-family: 'JetBrains Mono', monospace; }
+
+.ah-wrap { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: 20px; padding-right: 20px; box-sizing: border-box; }
+@media (min-width: 640px) { .ah-wrap { padding-left: 32px; padding-right: 32px; } }
+
+.ah-k { font: 700 12px 'JetBrains Mono', monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--ah-cyan); margin: 0 0 18px; }
+.ah-h2 { font: 700 clamp(32px, 5vw, 50px)/1.06 'Josefin Sans', sans-serif; margin: 0; letter-spacing: -.02em; color: #fff; }
+.ah-lead { font: 400 clamp(16px, 1.6vw, 18px)/1.6 'Instrument Sans', sans-serif; color: var(--ah-ink2); margin: 18px 0 0; max-width: 620px; }
+.ah-cinza { color: var(--ah-ink2); }
+
+.ah-card {
+  background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
+  border: 1px solid var(--ah-rule); border-radius: 22px;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s, box-shadow .35s;
+}
+.ah-card:hover { transform: translateY(-5px); border-color: rgba(47,255,252,.45); box-shadow: 0 24px 60px -20px rgba(47,255,252,.25); }
+
+.ah-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 28px;
+  border-radius: 999px; font: 700 16px 'Instrument Sans', sans-serif; box-sizing: border-box; cursor: pointer; text-align: center;
+  transition: box-shadow .3s, transform .3s, border-color .3s;
+}
+.ah-btn:hover { transform: translateY(-2px); box-shadow: 0 0 0 6px rgba(47,255,252,.15), 0 12px 40px rgba(47,255,252,.35); }
+.ah .ah-btn-1 { background: var(--ah-cyan); color: #11111F; border: 0; }
+.ah .ah-btn-2 { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.2); }
+.ah .ah-btn-3 { background: transparent; color: #fff; border: 1.5px solid rgba(47,255,252,.5); }
+.ah-btn-p { min-height: 46px; padding: 0 20px; font-size: 15px; }
+
+.ah-selo { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .12em; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+
+/* Fundo: grade de circuito + brilho que se move devagar */
+.ah-grade {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(47,255,252,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(47,255,252,.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+@keyframes ah-drift { from { transform: translate(0, 0); } to { transform: translate(-80px, 60px); } }
+.ah-brilho { position: absolute; border-radius: 50%; filter: blur(90px); animation: ah-drift 16s ease-in-out infinite alternate; pointer-events: none; }
+.ah-gradiente { background: linear-gradient(90deg, #2FFFFC, #8AFFFD); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Celulares flutuando no topo */
+.ah-palco { position: relative; height: clamp(380px, 112vw, 480px); }
+@media (min-width: 640px) { .ah-palco { height: 480px; } }
+@keyframes ah-flutua { from { transform: translateY(0) rotate(var(--r)); } to { transform: translateY(-14px) rotate(var(--r)); } }
+.ah-cel {
+  position: absolute; width: clamp(140px, 40vw, 210px); aspect-ratio: 9/16; border-radius: 26px; overflow: hidden;
+  border: 3px solid #1E1E36; box-shadow: 0 30px 80px rgba(0,0,0,.6); background: #11111F;
+  transform: rotate(var(--r)); animation: ah-flutua 5s ease-in-out infinite alternate;
+}
+.ah-cel-centro {
+  width: clamp(156px, 45vw, 230px); left: 50%; margin-left: calc(clamp(156px, 45vw, 230px) / -2); top: 0; z-index: 2;
+  border-color: var(--ah-cyan); box-shadow: 0 30px 90px rgba(0,0,0,.7), 0 0 60px -10px rgba(47,255,252,.6);
+}
+.ah-cel video, .ah-cel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Faixa "Feito 100% com IA" */
+@keyframes ah-mq { to { transform: translateX(-50%); } }
+.ah-mq { display: flex; gap: 18px; width: max-content; animation: ah-mq 45s linear infinite; }
+.ah-mq:hover { animation-play-state: paused; }
+.ah-mq-v { width: clamp(150px, 38vw, 200px); aspect-ratio: 9/16; }
+.ah-mq-h { width: clamp(290px, 74vw, 420px); aspect-ratio: 16/9.6; align-self: center; }
+.ah-mq-item { border-radius: 20px; overflow: hidden; position: relative; flex: none; background: #11111F; }
+.ah-mq-item video, .ah-mq-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.ah-vazado { font: 700 52px/1 'Josefin Sans', sans-serif; color: transparent; -webkit-text-stroke: 1.5px var(--ah-cyan); }
+
+.ah-faq {
+  width: 100%; text-align: left; background: none; border: 0; color: #fff; font: 600 clamp(16px, 2vw, 19px)/1.35 'Instrument Sans', sans-serif;
+  padding: 24px 0; display: flex; justify-content: space-between; align-items: center; gap: 20px; cursor: pointer; min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ah-brilho, .ah-cel { animation: none !important; }
+  .ah-mq { animation: none; }
+  .ah-card, .ah-btn { transition: none; }
+  .ah-card:hover, .ah-btn:hover { transform: none; }
+}
+/* Sem animação, a faixa vira uma linha que rola de lado com o dedo */
+@media (prefers-reduced-motion: reduce) {
+  .ah-mq-trilho { overflow-x: auto; }
+}
