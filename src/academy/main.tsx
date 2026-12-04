@@ -4,6 +4,7 @@ import Login from './Login';
 import CriarConta from './CriarConta';
 import Painel from './Painel';
 import Curso from './Curso';
+import PaginaCurso from './PaginaCurso';
 import Certificado from './Certificado';
 import Certificados from './Certificados';
 import Perfil from './Perfil';
@@ -35,6 +36,7 @@ import './academy.css';
  * Sem login só existem as telas de acesso: / e /entrar (login), /criar-conta (aceitam ?voltar=... para continuar de onde parou)
  * e /recuperar (pedir link de nova senha). /nova-senha abre pelo link do e-mail (o Supabase já conecta a conta).
  * Públicas para todos (com ou sem login, inclusive admin): /termos, /privacidade e /validar(/:codigo).
+ * /curso/:slug também abre sem login: é a página de venda (destino dos anúncios), com layout público.
  * Depois de entrar, o aluno cai em "Meus cursos" (que mostra todos os cursos disponíveis se ainda não tiver nenhum).
  * Do aluno (exigem login): /painel, /cursos, /comprar/:slug, /compra/:id, /certificado/:slug, /certificados, /perfil.
  * Admin (role = 'admin'): só a área admin — /admin, /admin/cursos, /admin/curso/:id, /admin/vendas, /admin/comunidade —
@@ -79,12 +81,13 @@ function Academy() {
       navegar(admin ? '/admin' : destinoVoltar() ?? '/painel', { substituir: true });
     }
     // Deslogado em qualquer outra tela → login, guardando para onde ia
-    if (!sessao && !telaAcesso && !publica && !novaSenha) navegar(`/?voltar=${encodeURIComponent(rota)}`, { substituir: true });
+    // (menos a página do curso, que o visitante vê como página de venda)
+    if (!sessao && !telaAcesso && !publica && !novaSenha && !curso) navegar(`/?voltar=${encodeURIComponent(rota)}`, { substituir: true });
     // Admin só usa a área admin (e as páginas de curso, pelo "Ver como aluno")
     if (sessao && admin && !telaAcesso && !publica && !novaSenha && !rota.startsWith('/admin') && !rota.startsWith('/curso/')) navegar('/admin', { substituir: true });
     // Aluno não tem área admin (os dados já seriam bloqueados pelo banco; aqui só não mostra a tela vazia)
     if (sessao && admin === false && rota.startsWith('/admin')) navegar('/painel', { substituir: true });
-  }, [sessao, telaAcesso, publica, novaSenha, admin, rota]);
+  }, [sessao, telaAcesso, publica, novaSenha, admin, rota, curso]);
 
   // Funil: registra a visita de cada página (menos de quem é admin e da área admin)
   useEffect(() => {
@@ -107,6 +110,7 @@ function Academy() {
     if (rota === '/recuperar') return <EsqueciSenha />;
     if (rota === '/criar-conta') return <CriarConta />;
     if (rota === '/' || rota === '/entrar') return <Login />;
+    if (curso) return <PaginaCurso key={curso} sessao={null} slug={curso} nome="" />;
     return <Carregando />;
   }
   if (telaAcesso || admin === undefined) return <Carregando />;

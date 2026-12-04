@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Award, BarChart3, BookOpen, Check, ChevronDown, Clock, Gift, PlayCircle, ShieldCheck, Star, Wrench } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { T, display, ease } from './ui';
-import { AppLayout, Carregando } from './AppLayout';
+import { AppLayout, LayoutPublico, Carregando } from './AppLayout';
 import { Link, BASE } from './router';
 import { supabase, minutos, tempoTotal, buscarResumos, categoriasDe, antesDoLancamento, acessoAbreEm, diaHora, CAMPOS_LANCAMENTO, type ResumoCurso, type Lancamento } from './supabase';
 import { useCursosAluno, lerPreco, precoComLancamento, type Preco } from './dados';
@@ -34,7 +34,9 @@ const FAQ_PADRAO: Pergunta[] = [
   { pergunta: 'Quais as formas de pagamento?', resposta: 'Pix, boleto ou cartão de crédito em até 12x, pelo Mercado Pago. Os dados do seu cartão não passam pela Nexla.' },
 ];
 
-/* Página do curso para quem está logado e ainda NÃO comprou: apresentação + só o 1º vídeo + preço.
+/* Página de venda do curso: para quem está logado e ainda NÃO comprou, e para o visitante sem conta
+ * (sessao = null, vindo dos anúncios; comprar e a aula de amostra levam a criar a conta e voltam para cá).
+ * Apresentação + só o 1º vídeo + preço.
  * NÃO mostra módulos nem títulos das aulas (a grade só aparece para quem comprou; o banco também esconde).
  * Quem comprou vê o curso completo (Curso.tsx). */
 export default function PaginaCurso({ sessao, slug, nome }: { sessao: Session | null; slug: string; nome: string }) {
@@ -48,8 +50,28 @@ export default function PaginaCurso({ sessao, slug, nome }: { sessao: Session | 
     if (curso && curso !== 'nao') buscarResumos().then(m => setResumo(m.get(curso.id) ?? null));
   }, [curso]);
 
-  // Função (e não componente) para não recriar a página inteira a cada atualização
-  const envolver = (children: React.ReactNode) => <AppLayout nome={nome}>{children}</AppLayout>;
+  // Nome do curso na aba e nas tags de prévia (os robôs do WhatsApp/Meta leem a versão do servidor, api/previa.js)
+  useEffect(() => {
+    if (!curso || curso === 'nao') return;
+    document.title = `${curso.titulo} | Nexla Academy`;
+    const meta = (atributo: 'name' | 'property', chave: string, valor: string | null | undefined) => {
+      if (!valor) return;
+      let el = document.head.querySelector<HTMLMetaElement>(`meta[${atributo}="${chave}"]`);
+      if (!el) { el = document.createElement('meta'); el.setAttribute(atributo, chave); document.head.appendChild(el); }
+      el.content = valor;
+    };
+    meta('name', 'description', curso.subtitulo);
+    meta('property', 'og:title', `${curso.titulo} · Nexla Academy`);
+    meta('property', 'og:description', curso.subtitulo);
+    meta('property', 'og:url', `https://www.nexla.com.br${BASE}/curso/${curso.slug}`);
+    if (curso.capa?.startsWith('https://')) meta('property', 'og:image', curso.capa);
+  }, [curso]);
+
+  // Função (e não componente) para não recriar a página inteira a cada atualização.
+  // Visitante (veio do anúncio, sem conta): layout público com Entrar / Criar conta no topo
+  const envolver = (children: React.ReactNode) => sessao
+    ? <AppLayout nome={nome}>{children}</AppLayout>
+    : <LayoutPublico voltar={`/curso/${slug}`}>{children}</LayoutPublico>;
   if (curso === null) return envolver(<Carregando />);
   if (curso === 'nao') {
     return envolver(

@@ -140,6 +140,46 @@ export function AppLayout({ nome: nomePagina, children }: { nome: string; childr
   );
 }
 
+/* Layout para quem ainda não tem conta (página de venda aberta pelos anúncios):
+   logo, Entrar e Criar conta no topo, Termos e Privacidade no rodapé. Mesmas cores e fontes do AppLayout.
+   `voltar` = para onde a pessoa volta depois de entrar ou criar a conta. */
+export function LayoutPublico({ voltar, children }: { voltar: string; children: React.ReactNode }) {
+  const v = encodeURIComponent(voltar);
+  return (
+    <div className="min-h-screen flex flex-col" style={{ background: T.paper, color: T.ink, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+      <header className="sticky top-0 z-30" style={{ background: 'var(--a-vidro)', backdropFilter: 'blur(12px)', borderBottom: `1px solid ${T.rule}` }}>
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
+          <Link para={voltar} className="inline-flex items-center gap-2 min-w-0">
+            <img src={LOGO} alt="" className="w-8 h-8 object-contain shrink-0" />
+            <span className="text-[16px] sm:text-[17px] font-bold whitespace-nowrap" style={display}>Nexla <span style={{ color: T.accent }}>Academy</span></span>
+          </Link>
+          <nav className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <Link para={`/?voltar=${v}`} className="h-10 px-3 inline-flex items-center rounded-lg text-[14.5px] font-semibold hover:bg-slate-100" style={{ color: T.ink2 }}>
+              Entrar
+            </Link>
+            <Link para={`/criar-conta?voltar=${v}`} className="acad-btn h-10 px-4 inline-flex items-center rounded-[10px] text-[14px] font-semibold text-white whitespace-nowrap">
+              Criar conta<span className="hidden sm:inline">&nbsp;grátis</span>
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-8 md:py-12">{children}</main>
+
+      {/* pb maior no celular: a página do curso tem a barra de compra fixa embaixo */}
+      <footer className="pb-24 lg:pb-0" style={{ borderTop: `1px solid ${T.rule}` }}>
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-6 flex flex-wrap items-center justify-between gap-3 text-[13px]" style={{ color: T.mute }}>
+          <span>© {new Date().getFullYear()} Nexla · Nexla Academy</span>
+          <span className="flex gap-5">
+            <Link para="/termos" className="hover:underline underline-offset-4">Termos de uso</Link>
+            <Link para="/privacidade" className="hover:underline underline-offset-4">Política de privacidade</Link>
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
 /* Barra de progresso do curso */
 export function BarraProgresso({ valor, grossa = false }: { valor: number; grossa?: boolean }) {
   return (
