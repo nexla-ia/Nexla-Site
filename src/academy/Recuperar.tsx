@@ -56,7 +56,7 @@ export function EsqueciSenha() {
 
   return (
     <AuthLayout painel={<Painel />}>
-      <Link para="/" className="inline-flex items-center gap-1.5 text-[14px] font-medium mb-6 hover:underline underline-offset-4" style={{ color: T.mute }}>
+      <Link para="/entrar" className="inline-flex items-center gap-1.5 text-[14px] font-medium mb-6 hover:underline underline-offset-4" style={{ color: T.mute }}>
         <ArrowLeft size={15} strokeWidth={1.75} /> Voltar para o login
       </Link>
 

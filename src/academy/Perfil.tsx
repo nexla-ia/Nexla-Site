@@ -318,7 +318,7 @@ function ExcluirConta({ sessao }: { sessao: Session }) {
     }
     try { sessionStorage.setItem('nexla_conta_excluida', '1'); } catch { /* sem armazenamento */ }
     await supabase.auth.signOut({ scope: 'local' });
-    navegar('/', { substituir: true });
+    navegar('/entrar', { substituir: true }); // o login mostra o aviso de conta excluída
   };
 
   if (!aberto) {

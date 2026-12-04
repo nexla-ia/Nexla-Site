@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Award, BarChart3, BookOpen, Check, ChevronDown, Clock, Gift, PlayCircle, ShieldCheck, Star, Wrench } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, BookOpen, Check, ChevronDown, Clock, FileText, Gift, Lock, PlayCircle, Quote, ShieldCheck, Star, Wrench } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { T, display, ease } from './ui';
 import { AppLayout, LayoutPublico, Carregando } from './AppLayout';
 import { Link, BASE } from './router';
-import { supabase, minutos, tempoTotal, buscarResumos, categoriasDe, antesDoLancamento, acessoAbreEm, diaHora, CAMPOS_LANCAMENTO, type ResumoCurso, type Lancamento } from './supabase';
+import { supabase, minutos, plural, tempoTotal, buscarResumos, categoriasDe, antesDoLancamento, acessoAbreEm, diaHora, CAMPOS_LANCAMENTO, type ResumoCurso, type Lancamento } from './supabase';
 import { useCursosAluno, lerPreco, precoComLancamento, type Preco } from './dados';
 import { CardVitrine, GRADE_CURSOS } from './Explorar';
 import { checkout } from './Compra';
 import VideoAula from './Video';
 import { evento } from './pixel';
+import { FaixaVitrine, lerVitrine, lerDepoimentos, type ItemVitrine, type Depoimento } from './vitrine';
 
 type Basico = { id: string; slug: string; titulo: string; subtitulo: string | null; capa: string | null } & Lancamento;
 type Detalhes = {
@@ -19,6 +20,8 @@ type Detalhes = {
 };
 type Bonus = { titulo: string; descricao?: string };
 type Pergunta = { pergunta: string; resposta: string };
+/* Uma linha da ementa pública (SQL 037): só títulos, duração e se é grátis */
+type LinhaEmenta = { modulo_titulo: string; modulo_ordem: number; aula_titulo: string; duracao_seg: number; gratuita: boolean; ordem: number };
 
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado' };
 const reais = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -36,9 +39,9 @@ const FAQ_PADRAO: Pergunta[] = [
 
 /* Página de venda do curso: para quem está logado e ainda NÃO comprou, e para o visitante sem conta
  * (sessao = null, vindo dos anúncios; comprar e a aula de amostra levam a criar a conta e voltam para cá).
- * Apresentação + só o 1º vídeo + preço.
- * NÃO mostra módulos nem títulos das aulas (a grade só aparece para quem comprou; o banco também esconde).
- * Quem comprou vê o curso completo (Curso.tsx). */
+ * Apresentação + vitrine "Feito 100% com IA" + só o 1º vídeo + preço.
+ * Da grade mostra só os TÍTULOS e a duração (ementa pública, SQL 037): vídeos, descrições e materiais
+ * continuam só para quem comprou (o banco esconde). Quem comprou vê o curso completo (Curso.tsx). */
 export default function PaginaCurso({ sessao, slug, nome }: { sessao: Session | null; slug: string; nome: string }) {
   const [curso, setCurso] = useState<Basico | null | 'nao'>(null);
   const [resumo, setResumo] = useState<ResumoCurso | null>(null);
@@ -92,6 +95,9 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
   const [nota, setNota] = useState<{ media: number; total: number } | null>(null);
   const [descontoAluno, setDescontoAluno] = useState(0); // % para quem já pagou outro curso
   const [faqAberta, setFaqAberta] = useState<number | null>(0);
+  const [vitrine, setVitrine] = useState<ItemVitrine[]>([]);
+  const [depoimentos, setDepoimentos] = useState<Depoimento[]>([]);
+  const [ementa, setEmenta] = useState<LinhaEmenta[]>([]);
   const [liberando, setLiberando] = useState(false);
   const [erroLiberar, setErroLiberar] = useState('');
 
@@ -114,6 +120,11 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
             .then(({ count }) => { if (count) setDescontoAluno(pct); });
         }
       });
+    // Vitrine, depoimentos e ementa (SQL 037): sem o 037 no banco, as seções só não aparecem
+    supabase.from('academy_courses').select('vitrine, depoimentos').eq('id', curso.id).maybeSingle()
+      .then(({ data }) => { setVitrine(lerVitrine(data?.vitrine)); setDepoimentos(lerDepoimentos(data?.depoimentos)); });
+    supabase.rpc('academy_ementa_publica', { p_slug: curso.slug })
+      .then(({ data, error }) => setEmenta(error ? [] : (data ?? []) as LinhaEmenta[]));
     supabase.rpc('academy_media_cursos').then(({ data }) => {
       const n = ((data ?? []) as { course_id: string; media: number; total: number }[]).find(x => x.course_id === curso.id);
       if (n) setNota({ media: Number(n.media), total: n.total });
@@ -225,6 +236,9 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
             </div>
           </section>
 
+          {/* O que dá para criar: vídeos curtos, antes da copy */}
+          <FaixaVitrine itens={vitrine} />
+
           {/* O que vai aprender */}
           {det?.aprendizados && det.aprendizados.length > 0 && (
             <section className="rounded-2xl p-6" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
@@ -246,6 +260,9 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
               <p className="text-[15.5px] leading-relaxed whitespace-pre-line" style={{ color: T.ink2 }}>{det.descricao}</p>
             </section>
           )}
+
+          {/* O que tem lá dentro: títulos dos módulos e aulas */}
+          <Ementa linhas={ementa} slug={curso.slug} visitante={!sessao} />
 
           {/* Ferramentas */}
           {sobreInstrutor.ferramentas.length > 0 && (
@@ -277,6 +294,26 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
                       {b.descricao && <span className="block text-[13.5px] mt-0.5" style={{ color: T.mute }}>{b.descricao}</span>}
                     </span>
                   </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Prova: o que dizem os alunos (só com depoimento cadastrado) */}
+          {depoimentos.length > 0 && (
+            <section>
+              <h2 className={titulo2} style={display}>O que dizem os alunos</h2>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {depoimentos.map((d, i) => (
+                  <figure key={i} className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+                    {d.imagem_url && <img src={d.imagem_url} alt={d.nome ? `Depoimento de ${d.nome}` : 'Depoimento de aluno'} loading="lazy" className="w-full rounded-xl" style={{ border: `1px solid ${T.rule}` }} />}
+                    {d.texto && (
+                      <blockquote className="flex gap-2.5 text-[14.5px] leading-relaxed whitespace-pre-line" style={{ color: T.ink2 }}>
+                        <Quote size={18} className="shrink-0 mt-0.5" style={{ color: T.accent }} /> <span>{d.texto}</span>
+                      </blockquote>
+                    )}
+                    {d.nome && <figcaption className="text-[13.5px] font-semibold" style={{ color: T.ink }}>{d.nome}</figcaption>}
+                  </figure>
                 ))}
               </div>
             </section>
@@ -416,6 +453,78 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
       </div>
       <div className="lg:hidden h-20" />
     </motion.div>
+  );
+}
+
+/* "O que tem lá dentro": módulos e aulas (só títulos e duração), cadeado nas pagas e "Grátis" na aula grátis.
+   Visitante: a aula grátis leva a criar a conta (e volta para esta página, onde ela toca). */
+function Ementa({ linhas, slug, visitante }: { linhas: LinhaEmenta[]; slug: string; visitante: boolean }) {
+  const [abertos, setAbertos] = useState<Set<number> | null>(null);
+  if (!linhas.length) return null;
+  const modulos = [...linhas.reduce((m, l) => {
+    if (!m.has(l.modulo_ordem)) m.set(l.modulo_ordem, { titulo: l.modulo_titulo, aulas: [] as LinhaEmenta[] });
+    m.get(l.modulo_ordem)!.aulas.push(l);
+    return m;
+  }, new Map<number, { titulo: string; aulas: LinhaEmenta[] }>()).entries()];
+  // Curso curto: tudo aberto; longo: só o 1º módulo
+  const aberto = (n: number) => (abertos ? abertos.has(n) : linhas.length <= 15 || n === modulos[0][0]);
+  const alternar = (n: number) => {
+    const atual = new Set(modulos.map(([k]) => k).filter(aberto));
+    if (atual.has(n)) atual.delete(n); else atual.add(n);
+    setAbertos(atual);
+  };
+  const tempo = (seg: number) => (seg > 0 ? minutos(seg) : 'Material');
+  return (
+    <section>
+      <h2 className="font-bold text-[21px]" style={display}>O que tem lá dentro</h2>
+      <p className="text-[14.5px] mt-1 mb-4" style={{ color: T.mute }}>
+        {plural(modulos.length, 'módulo', 'módulos')} · {plural(linhas.length, 'aula', 'aulas')}
+      </p>
+      <div className="rounded-2xl overflow-hidden" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+        {modulos.map(([n, m], i) => {
+          const ab = aberto(n);
+          return (
+            <div key={n} style={i ? { borderTop: `1px solid ${T.rule}` } : undefined}>
+              <button onClick={() => alternar(n)} aria-expanded={ab}
+                className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left">
+                <span className="min-w-0">
+                  <span className="block font-semibold text-[15px]">{m.titulo}</span>
+                  <span className="block text-[12.5px] mt-0.5" style={{ color: T.mute }}>{plural(m.aulas.length, 'aula', 'aulas')}</span>
+                </span>
+                <ChevronDown size={18} className="shrink-0 transition-transform" style={{ color: T.mute, transform: ab ? 'rotate(180deg)' : 'none' }} />
+              </button>
+              {ab && (
+                <ol className="pb-2">
+                  {m.aulas.map(a => {
+                    const linha = (
+                      <>
+                        <span className="w-5 shrink-0 flex justify-center" style={{ color: a.gratuita ? 'var(--a-green)' : T.mute }}>
+                          {a.gratuita ? <PlayCircle size={16} /> : a.duracao_seg > 0 ? <Lock size={14} /> : <FileText size={15} />}
+                        </span>
+                        <span className="flex-1 min-w-0 text-[14px]" style={{ color: T.ink2 }}>{a.aula_titulo}</span>
+                        {a.gratuita && (
+                          <span className="shrink-0 text-[11.5px] font-bold uppercase tracking-wide rounded px-1.5 py-0.5"
+                            style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--a-green)' }}>Grátis</span>
+                        )}
+                        <span className="shrink-0 w-16 text-right text-[12.5px] tabular-nums" style={{ color: T.mute }}>{tempo(a.duracao_seg)}</span>
+                      </>
+                    );
+                    const cls = 'flex items-center gap-3 px-5 py-2';
+                    return (
+                      <li key={a.ordem}>
+                        {a.gratuita && visitante ? (
+                          <Link para={`/criar-conta?voltar=${encodeURIComponent(`/curso/${slug}`)}`} className={`${cls} hover:underline underline-offset-4`}>{linha}</Link>
+                        ) : <div className={cls}>{linha}</div>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

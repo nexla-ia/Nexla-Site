@@ -35,7 +35,7 @@ Para publicar: `npx supabase@2.121.0 functions deploy <nome> --project-ref lyvkn
 
 | Arquivo | O que faz |
 |---|---|
-| `main.tsx` | Rotas e proteção. Deslogado vai para o login, admin vai para `/admin`, conta nova pelo Google vai para "Complete seu cadastro". Registra visitas e o Pixel |
+| `main.tsx` | Rotas e proteção. Deslogado em `/` vê a vitrine (`HomePublica.tsx`) e em `/curso/:slug` a página de venda; o login fica em `/entrar` e as outras telas mandam para ele. Admin vai para `/admin`, conta nova pelo Google vai para "Complete seu cadastro". Registra visitas e o Pixel |
 | `router.tsx` | Roteador próprio com base `/academy` (`navegar`, `Link`, `useRota`) |
 | `supabase.ts` | Cliente Supabase (só chave anon), sessão, 1 dispositivo por conta, `entrarComGoogle` e `CERTIFICADO_MIN = 100` |
 | `Login.tsx`, `CriarConta.tsx` | Entrar e cadastrar com e-mail ou Google |
@@ -44,7 +44,8 @@ Para publicar: `npx supabase@2.121.0 functions deploy <nome> --project-ref lyvkn
 | `AppLayout.tsx`, `ui.tsx`, `tema.tsx` | Menu lateral do aluno, telas de acesso e modo claro/escuro (claro é o padrão) |
 | `Painel.tsx` | Meus cursos, "Continue de onde parou" e sugestões |
 | `Explorar.tsx` | Catálogo com busca, filtros laterais (mostrar, categoria, nível), ordenação, cadeado e selo "Em breve" |
-| `PaginaCurso.tsx` | Página de vendas pública: preço, instrutor, ferramentas, bônus, FAQ e "mais comprados" |
+| `PaginaCurso.tsx` | Página de vendas, aberta também para visitante sem conta (layout público): vitrine "Feito 100% com IA", preço, ementa (só títulos), instrutor, ferramentas, bônus, depoimentos, FAQ e "mais comprados" |
+| `HomePublica.tsx`, `vitrine.tsx` | Home para visitante (cursos publicados lidos do banco, pré-venda com selo e vídeo) e os vídeos curtos da vitrine (carregam só perto da tela) |
 | `Compra.tsx` | Tela de compra (oferta extra e cupom), retorno do pagamento e liberação de curso grátis |
 | `Curso.tsx`, `Video.tsx` | Tela da aula (modelo Alura): lista lateral, modo teatro (tecla T) e próxima aula automática. O player do Bunny tem marca d'água com o e-mail e retoma de onde parou |
 | `Certificado.tsx`, `certificadoCanvas.ts`, `Certificados.tsx` | Certificado em PDF/PNG com código registrado no banco |
@@ -58,7 +59,7 @@ Para publicar: `npx supabase@2.121.0 functions deploy <nome> --project-ref lyvkn
 ### Regras importantes
 
 - **O acesso ao curso vem só do pagamento**, ou do curso marcado como gratuito. Reembolso ou estorno tira o acesso sozinho. O admin não remove o acesso de quem pagou.
-- Quem não comprou vê a página de vendas e só a 1ª aula (amostra, exige estar logado). A grade de aulas fica escondida.
+- Quem não comprou vê a página de vendas e só a 1ª aula (amostra, exige estar logado). Da grade, só os títulos e a duração (ementa pública); vídeos, descrições e materiais ficam escondidos.
 - Tudo é protegido por **RLS**. O site usa só a chave **anon**. A **service_role nunca vai para o front-end**.
 - **Certificado só com 100% das aulas concluídas.** O código fica salvo em `academy_certificates` e qualquer pessoa confere em `/validar`.
 - **1 dispositivo por conta:** ao entrar em outro aparelho, o anterior é desconectado.
@@ -97,6 +98,7 @@ Todos foram rodados no SQL Editor, na ordem dos números, e podem ser rodados de
 | `028_contas_lancamento.sql` | **Já rodado (27/10).** Deixou `adm.nexla@gmail.com` como admin e apagou as contas de teste. Manteve `adm@nexla.com.br`, que é admin do outro sistema. Não rodar de novo |
 | `029_seguranca_revisao.sql` | **Já rodado (27/10).** Aula só conta como concluída depois de assistir 70% da duração cadastrada (por isso os minutos de cada aula no admin precisam estar certos). O aluno não muda mais o e-mail nem a data de cadastro do perfil. Amostra e aula grátis só valem em curso publicado |
 | `030_preferencias.sql` | **Falta rodar.** Tema e preferências de estudo do perfil ficam salvos na conta do aluno (valem em qualquer aparelho). Sem ele, ficam só no navegador |
+| `037_vitrine_ementa.sql` | **Falta rodar.** Colunas `vitrine` e `depoimentos`, ementa pública (`academy_ementa_publica`, só títulos e duração) e o bucket público `academy-vitrine`. Sem ele, essas seções só não aparecem |
 
 ## Configurações feitas fora do código
 

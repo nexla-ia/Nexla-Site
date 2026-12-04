@@ -12,6 +12,7 @@ import { supabase, tempoTotal, plural, categoriasDe, antesDoLancamento, diaHora,
 import AbaAlunos from './AbaAlunos';
 import { CartaoVenda } from './Vendas';
 import { CartaoBonus, CartaoInstrutor, CartaoPerguntas } from './BonusFaq';
+import { CartaoVitrine, CartaoDepoimentos } from './VitrineAdmin';
 import { SoAdmin, AdminLayout, gerarSlug, inputCls, Rotulo, Chave, botaoPrimario, botaoSecundario, CAPA_PADRAO, SalvarTudo, type ParteSalvavel } from './comum';
 
 /* ─── Tipos ─────────────────────────────────────────────────────── */
@@ -551,9 +552,11 @@ function AbaConfig({ curso, recarregar }: { curso: CursoA; recarregar: () => Pro
         </div>
       </Cartao>
 
+      <CartaoVitrine cursoId={curso.id} />
       <CartaoInstrutor cursoId={curso.id} />
       <CartaoBonus cursoId={curso.id} />
       <CartaoPerguntas cursoId={curso.id} />
+      <CartaoDepoimentos cursoId={curso.id} />
 
       <Cartao titulo="Módulos" sub="As partes do curso. As aulas de cada módulo você organiza na aba Aulas.">
         <ul className="space-y-2" style={{ opacity: ocupado ? 0.6 : 1 }}>

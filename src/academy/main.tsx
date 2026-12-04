@@ -5,6 +5,7 @@ import CriarConta from './CriarConta';
 import Painel from './Painel';
 import Curso from './Curso';
 import PaginaCurso from './PaginaCurso';
+import HomePublica from './HomePublica';
 import Certificado from './Certificado';
 import Certificados from './Certificados';
 import Perfil from './Perfil';
@@ -33,8 +34,8 @@ import '../index.css';
 import './academy.css';
 
 /* Nexla Academy → nexla.com.br/academy
- * Sem login só existem as telas de acesso: / e /entrar (login), /criar-conta (aceitam ?voltar=... para continuar de onde parou)
- * e /recuperar (pedir link de nova senha). /nova-senha abre pelo link do e-mail (o Supabase já conecta a conta).
+ * Sem login: / é a vitrine dos cursos (HomePublica), /entrar o login e /criar-conta o cadastro (aceitam ?voltar=...
+ * para continuar de onde parou), /recuperar pede o link de nova senha. /nova-senha abre pelo link do e-mail (o Supabase já conecta a conta).
  * Públicas para todos (com ou sem login, inclusive admin): /termos, /privacidade e /validar(/:codigo).
  * /curso/:slug também abre sem login: é a página de venda (destino dos anúncios), com layout público.
  * Depois de entrar, o aluno cai em "Meus cursos" (que mostra todos os cursos disponíveis se ainda não tiver nenhum).
@@ -50,10 +51,10 @@ const TITULOS: Record<string, string> = {
   '/admin/metricas': 'Métricas · Admin', '/admin/leads': 'Leads · Admin',
 };
 
-/* Para onde ir depois de entrar: o ?voltar= (só caminhos internos da Academy) ou o padrão */
+/* Para onde ir depois de entrar: o ?voltar= (só caminhos internos da Academy, nunca uma tela de acesso) ou o padrão */
 const destinoVoltar = () => {
   const v = parametro('voltar');
-  return v && /^\/[\w\-/]*$/.test(v) && !v.startsWith('//') ? v : null;
+  return v && /^\/[\w\-/]*$/.test(v) && !v.startsWith('//') && !['/', '/entrar', '/criar-conta', '/recuperar'].includes(v) ? v : null;
 };
 
 function Academy() {
@@ -82,7 +83,7 @@ function Academy() {
     }
     // Deslogado em qualquer outra tela → login, guardando para onde ia
     // (menos a página do curso, que o visitante vê como página de venda)
-    if (!sessao && !telaAcesso && !publica && !novaSenha && !curso) navegar(`/?voltar=${encodeURIComponent(rota)}`, { substituir: true });
+    if (!sessao && !telaAcesso && !publica && !novaSenha && !curso) navegar(`/entrar?voltar=${encodeURIComponent(rota)}`, { substituir: true });
     // Admin só usa a área admin (e as páginas de curso, pelo "Ver como aluno")
     if (sessao && admin && !telaAcesso && !publica && !novaSenha && !rota.startsWith('/admin') && !rota.startsWith('/curso/')) navegar('/admin', { substituir: true });
     // Aluno não tem área admin (os dados já seriam bloqueados pelo banco; aqui só não mostra a tela vazia)
@@ -99,8 +100,10 @@ function Academy() {
   }, [rota, sessao, admin]);
 
   useEffect(() => {
-    document.title = `${TITULOS[rota] ?? (curso ? 'Curso' : certificado ? 'Certificado' : 'Nexla Academy')} | Nexla Academy`;
-  }, [rota, curso, certificado]);
+    const home = rota === '/' && sessao === null; // visitante na home vê a vitrine, não o login
+    document.title = home ? 'Nexla Academy · Aprenda a criar com IA'
+      : `${TITULOS[rota] ?? (curso ? 'Curso' : certificado ? 'Certificado' : 'Nexla Academy')} | Nexla Academy`;
+  }, [rota, curso, certificado, sessao]);
 
   if (validar) return <Validar codigo={rota.startsWith('/validar/') ? decodeURIComponent(rota.slice(9)) : undefined} />;
   if (publica) return <Legal doc={rota === '/termos' ? 'termos' : 'privacidade'} />;
@@ -109,7 +112,9 @@ function Academy() {
   if (!sessao) {
     if (rota === '/recuperar') return <EsqueciSenha />;
     if (rota === '/criar-conta') return <CriarConta />;
-    if (rota === '/' || rota === '/entrar') return <Login />;
+    if (rota === '/entrar') return <Login />;
+    // Links antigos para o login (/?voltar=...) continuam abrindo o login
+    if (rota === '/') return parametro('voltar') ? <Login /> : <HomePublica />;
     if (curso) return <PaginaCurso key={curso} sessao={null} slug={curso} nome="" />;
     return <Carregando />;
   }
