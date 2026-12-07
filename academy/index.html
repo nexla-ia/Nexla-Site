@@ -31,6 +31,8 @@
         if (t === 'escuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'escuro';
       } catch (e) {}
     </script>
+    <!-- UTMify: guarda as UTMs do anúncio e repassa para o checkout da Kiwify (é o mesmo script do painel, sem a ofuscação) -->
+    <script src="https://cdn.utmify.com.br/scripts/utms/latest.js" data-utmify-prevent-xcod-sck data-utmify-prevent-subids async defer></script>
   </head>
   <body>
     <div id="root"></div>
