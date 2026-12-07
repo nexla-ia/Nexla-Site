@@ -11,6 +11,26 @@ import { CardVitrine, GRADE_CURSOS } from './Explorar';
 import { checkout } from './Compra';
 import VideoAula from './Video';
 import { evento } from './pixel';
+import { lerOrigem } from './rastreio';
+
+/* Cursos vendidos por checkout externo (Kiwify): o "Comprar agora" vai direto para o link,
+   sem a tela rápida nem o Mercado Pago. Leva as UTMs da 1ª visita para a Kiwify saber de qual anúncio veio. */
+const CHECKOUT_EXTERNO: Record<string, string> = {
+  'videos-com-claude': 'https://pay.kiwify.com.br/eRNYCob',
+};
+function linkCheckoutExterno(slug: string) {
+  const base = CHECKOUT_EXTERNO[slug];
+  if (!base) return null;
+  const u = new URL(base);
+  const o = lerOrigem();
+  if (o) {
+    const utm: [string, string | undefined][] = [
+      ['utm_source', o.origem], ['utm_medium', o.midia], ['utm_campaign', o.campanha], ['utm_content', o.anuncio], ['utm_term', o.termo],
+    ];
+    for (const [k, v] of utm) if (v && v !== 'direto') u.searchParams.set(k, v);
+  }
+  return u.toString();
+}
 import { FaixaVitrine, lerVitrine, lerDepoimentos, type ItemVitrine, type Depoimento } from './vitrine';
 
 type Basico = { id: string; slug: string; titulo: string; subtitulo: string | null; capa: string | null } & Lancamento;
@@ -148,6 +168,9 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
   const destinoComprar = sessao ? compra : `/rapido?modo=compra&voltar=${encodeURIComponent(compra)}`;
 
   const gratis = preco?.valor === 0;
+  const externo = linkCheckoutExterno(curso.slug);
+  const irParaCheckoutExterno = () =>
+    evento('InitiateCheckout', { content_ids: [curso.slug], content_name: curso.titulo, content_type: 'product', value: preco?.valor ?? 0, currency: 'BRL' });
   const preLancamento = antesDoLancamento(curso); // com preço = pré-venda; sem preço = Em breve
   const desconto = preco?.de ? Math.round((1 - preco.valor / preco.de) * 100) : 0;
   // Curso gratuito: o servidor cria o pedido de R$ 0 e libera na hora; depois abre o curso já liberado
@@ -164,6 +187,11 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
       className={`acad-btn inline-flex items-center justify-center gap-2 h-12 px-6 rounded-[10px] text-[15px] font-semibold text-white ${cheio ? 'w-full' : ''}`}>
       {liberando ? 'Liberando…' : preLancamento ? 'Garantir minha vaga' : 'Começar grátis'}
     </button>
+  ) : preco && externo ? (
+    <a href={externo} onClick={irParaCheckoutExterno}
+      className={`acad-btn inline-flex items-center justify-center gap-2 h-12 px-6 rounded-[10px] text-[15px] font-semibold text-white ${cheio ? 'w-full' : ''}`}>
+      {preLancamento ? 'Garantir na pré-venda' : 'Comprar agora'}
+    </a>
   ) : preco ? (
     <Link para={destinoComprar}
       className={`acad-btn inline-flex items-center justify-center gap-2 h-12 px-6 rounded-[10px] text-[15px] font-semibold text-white ${cheio ? 'w-full' : ''}`}>
