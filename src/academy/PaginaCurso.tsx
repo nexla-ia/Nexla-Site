@@ -31,6 +31,22 @@ function linkCheckoutExterno(slug: string) {
   }
   return u.toString();
 }
+/* Pixel da UTMify só nas páginas destes cursos (é o script do painel da UTMify, sem a ofuscação):
+   define window.pixelId e carrega pixel.js no <head>, uma vez só. */
+const PIXEL_UTMIFY: Record<string, string> = {
+  'videos-com-claude': '6b17039c4ca9fae3079623d7',
+};
+function carregarPixelUtmify(slug: string) {
+  const id = PIXEL_UTMIFY[slug];
+  if (!id || document.getElementById('utmify-pixel')) return;
+  (window as unknown as { pixelId: string }).pixelId = id;
+  const s = document.createElement('script');
+  s.id = 'utmify-pixel';
+  s.src = 'https://cdn.utmify.com.br/scripts/pixel/pixel.js';
+  s.async = true;
+  s.defer = true;
+  document.head.appendChild(s);
+}
 import { FaixaVitrine, lerVitrine, lerDepoimentos, type ItemVitrine, type Depoimento } from './vitrine';
 
 type Basico = { id: string; slug: string; titulo: string; subtitulo: string | null; capa: string | null } & Lancamento;
@@ -65,6 +81,7 @@ const FAQ_PADRAO: Pergunta[] = [
 export default function PaginaCurso({ sessao, slug, nome }: { sessao: Session | null; slug: string; nome: string }) {
   const [curso, setCurso] = useState<Basico | null | 'nao'>(null);
   const [resumo, setResumo] = useState<ResumoCurso | null>(null);
+  useEffect(() => carregarPixelUtmify(slug), [slug]);
   useEffect(() => {
     supabase.from('academy_courses').select(`id, slug, titulo, subtitulo, capa, ${CAMPOS_LANCAMENTO}`).eq('slug', slug).maybeSingle()
       .then(({ data }) => setCurso((data as Basico | null) ?? 'nao'));
