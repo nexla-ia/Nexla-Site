@@ -134,7 +134,7 @@ export function AppLayout({ nome: nomePagina, children }: { nome: string; childr
       </AnimatePresence>
 
       <div className="lg:pl-60">
-        <main className="max-w-6xl mx-auto px-5 sm:px-8 py-8 md:py-12">{children}</main>
+        <main className="max-w-6xl mx-auto px-5 sm:px-8 py-8 md:py-12">{!admin && <AvisoSenha />}{children}</main>
       </div>
     </div>
   );
@@ -157,7 +157,7 @@ export function LayoutPublico({ voltar, children }: { voltar?: string; children:
             <Link para={`/entrar${q}`} className="h-10 px-3 inline-flex items-center rounded-lg text-[14.5px] font-semibold hover:bg-slate-100" style={{ color: T.ink2 }}>
               Entrar
             </Link>
-            <Link para={`/criar-conta${q}`} className="acad-btn h-10 px-4 inline-flex items-center rounded-[10px] text-[14px] font-semibold text-white whitespace-nowrap">
+            <Link para={voltar?.startsWith('/curso/') ? `/rapido?modo=amostra&voltar=${encodeURIComponent(voltar)}` : `/criar-conta${q}`} className="acad-btn h-10 px-4 inline-flex items-center rounded-[10px] text-[14px] font-semibold text-white whitespace-nowrap">
               Criar conta<span className="hidden sm:inline">&nbsp;grátis</span>
             </Link>
           </nav>
@@ -205,5 +205,46 @@ export function TituloPagina({ titulo, sub }: { titulo: string; sub?: string }) 
       <h1 className="font-bold leading-tight" style={{ ...display, fontSize: 'clamp(26px,3.2vw,36px)' }}>{titulo}</h1>
       {sub && <p className="text-[15px] mt-1.5" style={{ color: T.mute }}>{sub}</p>}
     </div>
+  );
+}
+
+/* Conta criada pela entrada rápida (/rapido) tem senha aleatória: pede para a pessoa criar a dela,
+   senão ela só entra em outro aparelho pelo "Esqueci minha senha". Some depois de salvar. */
+function AvisoSenha() {
+  const sessao = useSessao();
+  const [senha, setSenha] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [escondido, setEscondido] = useState(() => { try { return sessionStorage.getItem('acad-senha-depois') === '1'; } catch { return false; } });
+  if (!sessao?.user.user_metadata?.senha_pendente || escondido) return null;
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (senha.length < 8) return setMsg('Use pelo menos 8 caracteres.');
+    setSalvando(true); setMsg('');
+    const { error } = await supabase.auth.updateUser({ password: senha, data: { senha_pendente: false } });
+    setSalvando(false);
+    if (error) return setMsg('Não foi possível salvar agora. Tente de novo.');
+    setEscondido(true);
+  };
+  const depois = () => { try { sessionStorage.setItem('acad-senha-depois', '1'); } catch { /* sem armazenamento */ } setEscondido(true); };
+
+  return (
+    <form onSubmit={salvar} className="mb-8 rounded-2xl p-5 sm:p-6" style={{ background: T.card, border: `1px solid ${T.rule}` }}>
+      <p className="text-[15.5px] font-semibold" style={display}>Crie sua senha</p>
+      <p className="text-[14px] mt-1" style={{ color: T.mute }}>
+        Para entrar de outro celular ou do computador com o e-mail {sessao.user.email}.
+      </p>
+      <div className="mt-4 flex flex-col sm:flex-row gap-2.5">
+        <input type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder="Mínimo de 8 caracteres"
+          autoComplete="new-password" className="flex-1 h-11 rounded-[10px] px-3.5 text-[16px] outline-none focus:ring-2 focus:ring-indigo-500"
+          style={{ background: 'var(--a-soft)', color: T.ink }} />
+        <button type="submit" disabled={salvando} className="acad-btn h-11 px-5 rounded-[10px] text-[14.5px] font-semibold text-white">
+          {salvando ? 'Salvando…' : 'Salvar senha'}
+        </button>
+        <button type="button" onClick={depois} className="h-11 px-4 rounded-[10px] text-[14px] font-medium" style={{ color: T.mute }}>Depois</button>
+      </div>
+      {msg && <p className="text-[13.5px] mt-2" style={{ color: '#DC2626' }}>{msg}</p>}
+    </form>
   );
 }

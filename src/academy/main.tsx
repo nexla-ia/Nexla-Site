@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import Login from './Login';
 import CriarConta from './CriarConta';
+import AcessoRapido from './AcessoRapido';
 import Painel from './Painel';
 import Curso from './Curso';
 import PaginaCurso from './PaginaCurso';
@@ -43,7 +44,7 @@ import './academy.css';
  * Admin (role = 'admin'): só a área admin — /admin, /admin/cursos, /admin/curso/:id, /admin/vendas, /admin/comunidade —
  * mais /curso/:slug para o "Ver como aluno". */
 const TITULOS: Record<string, string> = {
-  '/': 'Entrar', '/entrar': 'Entrar', '/criar-conta': 'Criar conta', '/painel': 'Meus cursos',
+  '/': 'Entrar', '/entrar': 'Entrar', '/criar-conta': 'Criar conta', '/rapido': 'Falta pouco', '/painel': 'Meus cursos',
   '/termos': 'Termos de uso', '/privacidade': 'Política de privacidade', '/validar': 'Validar certificado',
   '/recuperar': 'Recuperar senha', '/nova-senha': 'Nova senha',
   '/perfil': 'Meu perfil', '/certificados': 'Meus certificados', '/cursos': 'Explorar cursos',
@@ -54,13 +55,13 @@ const TITULOS: Record<string, string> = {
 /* Para onde ir depois de entrar: o ?voltar= (só caminhos internos da Academy, nunca uma tela de acesso) ou o padrão */
 const destinoVoltar = () => {
   const v = parametro('voltar');
-  return v && /^\/[\w\-/]*$/.test(v) && !v.startsWith('//') && !['/', '/entrar', '/criar-conta', '/recuperar'].includes(v) ? v : null;
+  return v && /^\/[\w\-/]*$/.test(v) && !v.startsWith('//') && !['/', '/entrar', '/criar-conta', '/recuperar', '/rapido'].includes(v) ? v : null;
 };
 
 function Academy() {
   const rota = useRota();
   const sessao = useSessao();
-  const telaAcesso = rota === '/' || rota === '/entrar' || rota === '/criar-conta' || rota === '/recuperar';
+  const telaAcesso = rota === '/' || rota === '/entrar' || rota === '/criar-conta' || rota === '/recuperar' || rota === '/rapido';
   const novaSenha = rota === '/nova-senha';
   const validar = rota === '/validar' || rota.startsWith('/validar/');
   const publica = rota === '/termos' || rota === '/privacidade' || validar;
@@ -112,6 +113,7 @@ function Academy() {
   if (!sessao) {
     if (rota === '/recuperar') return <EsqueciSenha />;
     if (rota === '/criar-conta') return <CriarConta />;
+    if (rota === '/rapido') return <AcessoRapido />;
     if (rota === '/entrar') return <Login />;
     // Links antigos para o login (/?voltar=...) continuam abrindo o login
     if (rota === '/') return parametro('voltar') ? <Login /> : <HomePublica />;

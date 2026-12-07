@@ -39,6 +39,7 @@ Para publicar: `npx supabase@2.121.0 functions deploy <nome> --project-ref lyvkn
 | `router.tsx` | Roteador próprio com base `/academy` (`navegar`, `Link`, `useRota`) |
 | `supabase.ts` | Cliente Supabase (só chave anon), sessão, 1 dispositivo por conta, `entrarComGoogle` e `CERTIFICADO_MIN = 100` |
 | `Login.tsx`, `CriarConta.tsx` | Entrar e cadastrar com e-mail ou Google |
+| `AcessoRapido.tsx` | `/rapido?modo=compra\|amostra&voltar=...`: entrada de quem vem do anúncio. Só nome, e-mail e WhatsApp, sem senha nem Google: a conta é criada com senha aleatória (`senha_pendente`) e segue para o pagamento ou a aula. O aviso "Crie sua senha" aparece no app até ela criar. No navegador do Instagram/Facebook o botão do Google vira dica para abrir no navegador (o Google bloqueia login ali) |
 | `CompletarCadastro.tsx` | Primeiro acesso pelo Google: nome, WhatsApp, aceite dos termos e marketing |
 | `Recuperar.tsx` | "Esqueci minha senha" (`/recuperar`) e criação da senha nova pelo link do e-mail (`/nova-senha`) |
 | `AppLayout.tsx`, `ui.tsx`, `tema.tsx` | Menu lateral do aluno, telas de acesso e modo claro/escuro (claro é o padrão) |

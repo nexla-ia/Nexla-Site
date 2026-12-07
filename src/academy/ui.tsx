@@ -123,7 +123,17 @@ export function Mensagem({ erro, aviso }: { erro: string; aviso: string }) {
 }
 
 /* Botão do Google com o "G" oficial */
+/* Navegador embutido de app (Instagram, Facebook, TikTok...): o Google bloqueia o login nele
+   ("403 disallowed_useragent"), então o botão do Google vira uma dica para abrir no navegador. */
+export const navegadorDeApp = () =>
+  typeof navigator !== 'undefined' && /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|musical_ly|TikTok|BytedanceWebview|Line\//i.test(navigator.userAgent);
+
 export function BotaoGoogle({ texto, onClick }: { texto: string; onClick: () => void }) {
+  if (navegadorDeApp()) return (
+    <p className="rounded-[10px] px-4 py-3 text-[13.5px] leading-relaxed" style={{ background: 'var(--a-soft)', color: T.mute }}>
+      Para usar o Google, abra esta página no navegador: toque em <b>⋯</b> e depois em <b>Abrir no navegador</b>. Ou continue com o e-mail aqui embaixo.
+    </p>
+  );
   return (
     <button type="button" onClick={onClick}
       className="w-full h-12 rounded-[10px] inline-flex items-center justify-center gap-3 text-[15px] font-semibold transition-colors hover:bg-slate-50"

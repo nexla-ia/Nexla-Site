@@ -502,7 +502,7 @@ export default function HomePublica() {
 
   // "Criar conta" já volta para o primeiro curso disponível, onde está a 1ª aula grátis
   const primeiro = cursos?.find(c => !antesDoLancamento(c)) ?? cursos?.[0];
-  const criarConta = primeiro ? `/criar-conta?voltar=${encodeURIComponent(`/curso/${primeiro.slug}`)}` : '/criar-conta';
+  const criarConta = primeiro ? `/rapido?modo=amostra&voltar=${encodeURIComponent(`/curso/${primeiro.slug}`)}` : '/criar-conta';
   const extras = (cursos ?? []).flatMap(c => lerVitrine(c.vitrine)).slice(0, 6);
 
   return (

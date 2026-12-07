@@ -144,8 +144,8 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
   const emitirCertificado = det?.certificado ?? true;
   const faq = [...extras.faq, ...FAQ_PADRAO];
   const compra = `/comprar/${curso.slug}`;
-  // Visitante: cria a conta grátis e cai direto na compra
-  const destinoComprar = sessao ? compra : `/criar-conta?voltar=${encodeURIComponent(compra)}`;
+  // Visitante: só nome, e-mail e WhatsApp (sem senha nem Google) e cai direto no pagamento
+  const destinoComprar = sessao ? compra : `/rapido?modo=compra&voltar=${encodeURIComponent(compra)}`;
 
   const gratis = preco?.valor === 0;
   const preLancamento = antesDoLancamento(curso); // com preço = pré-venda; sem preço = Em breve
@@ -218,11 +218,11 @@ function Pagina({ sessao, curso, resumo }: { sessao: Session | null; curso: Basi
                 ) : (
                   <>
                     <p className="mt-3 font-semibold text-[16px]">Assista à aula de amostra grátis</p>
-                    <p className="mt-1 text-[14px]" style={{ color: 'rgba(241,245,249,0.75)' }}>Crie sua conta em menos de um minuto.</p>
-                    <Link para={`/criar-conta?voltar=${encodeURIComponent(`/curso/${curso.slug}`)}`}
+                    <p className="mt-1 text-[14px]" style={{ color: 'rgba(241,245,249,0.75)' }}>Só nome, e-mail e WhatsApp. Sem senha.</p>
+                    <Link para={`/rapido?modo=amostra&voltar=${encodeURIComponent(`/curso/${curso.slug}`)}`}
                       className="mt-4 inline-flex items-center gap-2 h-11 px-5 rounded-[10px] text-[14.5px] font-semibold"
                       style={{ background: '#FFFFFF', color: '#0F172A' }}>
-                      Criar conta grátis e assistir
+                      Assistir grátis
                     </Link>
                   </>
                 )}
@@ -513,7 +513,7 @@ function Ementa({ linhas, slug, visitante }: { linhas: LinhaEmenta[]; slug: stri
                     return (
                       <li key={a.ordem}>
                         {a.gratuita && visitante ? (
-                          <Link para={`/criar-conta?voltar=${encodeURIComponent(`/curso/${slug}`)}`} className={`${cls} hover:underline underline-offset-4`}>{linha}</Link>
+                          <Link para={`/rapido?modo=amostra&voltar=${encodeURIComponent(`/curso/${slug}`)}`} className={`${cls} hover:underline underline-offset-4`}>{linha}</Link>
                         ) : <div className={cls}>{linha}</div>}
                       </li>
                     );
