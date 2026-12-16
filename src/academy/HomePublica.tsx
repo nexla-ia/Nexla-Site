@@ -151,8 +151,8 @@ const PASSOS = [
 ];
 
 const INSTRUTORES = [
-  { nome: 'Alisson Amorim', papel: 'FUNDADOR · NEXLA IA', foto: `${IMG}instrutor-alisson.jpg`, bio: '22 anos, engenheiro da computação. Trabalha com IA desde 2022 e criou a série Apocalipse Zumbi, gravada em Vilhena e feita inteira com IA.' },
-  { nome: 'Akira Ishigami', papel: 'DESENVOLVEDOR DE AUTOMAÇÕES · NEXLA IA', foto: `${IMG}instrutor-akira.jpg?v=2`, bio: '21 anos, cursando Engenharia de Software. Cria agentes de IA e automações para empresas e ensina a fazer jogos no Roblox com o Claude.' },
+  { nome: 'Alisson Amorim', papel: 'FUNDADOR · NEXLA IA', foto: `${IMG}instrutor-alisson.jpg`, bio: ['22 anos, engenheiro da computação.', 'Trabalha com IA desde 2022 e criou a série Apocalipse Zumbi, gravada em Vilhena e feita inteira com IA.'] },
+  { nome: 'Akira Ishigami', papel: 'DESENVOLVEDOR DE AUTOMAÇÕES · NEXLA IA', foto: `${IMG}instrutor-akira.jpg?v=2`, bio: ['21 anos, cursando Engenharia de Software.', 'Cria agentes de IA e automações para empresas e ensina a fazer jogos no Roblox com o Claude.'] },
 ];
 
 const FAQ = [
@@ -399,8 +399,14 @@ function Instrutores() {
                 style={{ width: 96, height: 96, borderRadius: '50%', objectFit: 'cover', border: '2px solid #2FFFFC', flex: 'none' }} />
               <div>
                 <h3 className="t" style={{ fontWeight: 700, fontSize: 24, margin: 0 }}>{p.nome}</h3>
-                <div className="m" style={{ fontWeight: 600, fontSize: 13, color: '#2FFFFC', marginTop: 4 }}>{p.papel}</div>
-                <p className="ah-cinza" style={{ font: "400 15px/1.55 'Instrument Sans'", margin: '10px 0 0' }}>{p.bio}</p>
+                <div className="m" style={{ fontWeight: 600, fontSize: 13, color: '#2FFFFC', marginTop: 4 }}>
+                  {p.papel.split(' · ').map((parte, j) => (
+                    <span key={j} className="whitespace-nowrap">{j > 0 && ' · '}{parte}</span>
+                  ))}
+                </div>
+                {p.bio.map((linha, j) => (
+                  <p key={j} className="ah-cinza" style={{ font: "400 15px/1.55 'Instrument Sans'", margin: j === 0 ? '12px 0 0' : '6px 0 0' }}>{linha}</p>
+                ))}
               </div>
             </Sobe>
           ))}
