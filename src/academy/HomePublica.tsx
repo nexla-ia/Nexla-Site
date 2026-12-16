@@ -151,8 +151,8 @@ const PASSOS = [
 ];
 
 const INSTRUTORES = [
-  { nome: 'Alisson Amorim', papel: 'FUNDADOR DA NEXLA', foto: `${IMG}instrutor-alisson.jpg`, bio: '22 anos, engenheiro da computação, trabalha com IA desde 2022. Criador da série Apocalipse Zumbi em Vilhena, feita inteira com IA.' },
-  { nome: 'Akira', papel: 'DESENVOLVEDOR NA NEXLA', foto: `${IMG}instrutor-akira.jpg`, bio: '21 anos, se formando em Engenharia de Software. Cria automações com IA para empresas e ensina a fazer jogos no Roblox com o Claude.' },
+  { nome: 'Alisson Amorim', papel: 'FUNDADOR · NEXLA IA', foto: `${IMG}instrutor-alisson.jpg`, bio: '22 anos, engenheiro da computação. Trabalha com IA desde 2022 e criou a série Apocalipse Zumbi, gravada em Vilhena e feita inteira com IA.' },
+  { nome: 'Akira Ishigami', papel: 'DESENVOLVEDOR DE AUTOMAÇÕES · NEXLA IA', foto: `${IMG}instrutor-akira.jpg?v=2`, bio: '21 anos, cursando Engenharia de Software. Cria agentes de IA e automações para empresas e ensina a fazer jogos no Roblox com o Claude.' },
 ];
 
 const FAQ = [
